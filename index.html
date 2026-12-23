@@ -326,8 +326,8 @@
 
   <main class="container">
     <div class="notice-banner">
-      <strong>原型說明：</strong>本版為前端單機 Demo（資料儲存於瀏覽器 <code>localStorage</code>，跨裝置同步需串接 Firebase／Supabase）。
-      內建管理員測試帳號：學號 <code>ADMIN</code>／密碼 <code>admin1234</code>；密碼已採 SHA-256 雜湊儲存。
+      <strong>同步說明：</strong>本版為前端單機 Demo（資料儲存於各自的瀏覽器 <code>localStorage</code>），支援<strong>同一台裝置多分頁即時同步</strong>；若需跨手機／電腦同步，請串接 Firebase Firestore 或 Supabase。
+      內建管理員測試帳號：學號 <code>ADMIN</code>／密碼 <code>admin1234</code>。
     </div>
 
     <!-- 登入與註冊區塊 -->
@@ -417,12 +417,21 @@
         <div>
           <label for="exerciseDuration">預計單次運動時間（分鐘）</label>
           <select id="exerciseDuration">
+            <option value="15">15 分鐘</option>
+            <option value="20">20 分鐘</option>
             <option value="30">30 分鐘</option>
             <option value="45">45 分鐘</option>
             <option value="50" selected>50 分鐘（1 節課）</option>
             <option value="60">60 分鐘</option>
+            <option value="75">75 分鐘</option>
             <option value="90">90 分鐘</option>
+            <option value="120">120 分鐘</option>
+            <option value="custom">自行輸入時間</option>
           </select>
+        </div>
+        <div id="customDurationWrap" class="hidden">
+          <label for="customDuration">自行輸入分鐘數（5~300）</label>
+          <input id="customDuration" type="number" min="5" max="300" step="1" placeholder="例如：40" />
         </div>
         <div>
           <button type="button" id="calcRecBtn" style="margin-top:0;">產生推薦運動與熱量</button>
@@ -505,11 +514,10 @@
 
     <section class="card">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
-        <h2 style="margin:0;">預約紀錄與管理（支援揪人併場）</h2>
+        <h2 style="margin:0;">預約紀錄與管理</h2>
         <div class="filter-tabs" style="margin:0;">
           <button type="button" class="outline active" data-filter="all">全部</button>
           <button type="button" class="outline" data-filter="mine">只看我的</button>
-          <button type="button" class="outline" data-filter="recruiting">揪人中</button>
           <button type="button" class="outline" data-filter="pending">待審核</button>
           <button type="button" class="outline" data-filter="active">隱藏已取消</button>
         </div>
@@ -549,7 +557,6 @@
     const VOTE_TTL_MS = 2 * 60 * 60 * 1000;
     const todayStr = new Date().toISOString().slice(0, 10);
 
-    // 臺科大課表節次與時間
     const timeSlots = [
       "第1節 08:10-09:00",
       "第2節 09:10-10:00",
@@ -567,10 +574,8 @@
       "第D節 21:10-22:00"
     ];
 
-    // 開放式共用場地（允許多組同時預約）
     const SHARED_VENUE_IDS = new Set(["track", "pool", "gym"]);
 
-    // 各場館預設運動 MET 係數（用於 QR 報到自動紀錄熱量）
     const VENUE_MET_MAP = {
       basketball: 6.5,
       volleyball: 4.5,
@@ -608,9 +613,7 @@
         studentId: "TEAM",
         partySize: 10,
         status: "已核准",
-        checkedIn: false,
-        recruitNeeded: 0,
-        joinedIds: []
+        checkedIn: false
       }
     ]);
 
@@ -638,6 +641,15 @@
     let selectedSlot = timeSlots[0];
     let currentFilter = "all";
     let toastTimer = null;
+
+    // 同一裝置多分頁即時同步 localStorage 變更
+    window.addEventListener("storage", e => {
+      if (e.key === STORAGE_KEYS.venues && e.newValue) venues = JSON.parse(e.newValue);
+      if (e.key === STORAGE_KEYS.bookings && e.newValue) bookings = JSON.parse(e.newValue);
+      if (e.key === STORAGE_KEYS.votes && e.newValue) userVotes = JSON.parse(e.newValue);
+      if (e.key === STORAGE_KEYS.workoutLog && e.newValue) workoutLog = JSON.parse(e.newValue);
+      renderAll();
+    });
 
     async function ensureDefaultAdmin() {
       if (!users["ADMIN"]) {
@@ -689,17 +701,32 @@
       ]
     };
 
+    const durationSelect = document.getElementById("exerciseDuration");
+    const customDurationWrap = document.getElementById("customDurationWrap");
+    const customDurationInput = document.getElementById("customDuration");
+
+    durationSelect.addEventListener("change", () => {
+      const isCustom = durationSelect.value === "custom";
+      customDurationWrap.classList.toggle("hidden", !isCustom);
+      if (isCustom) customDurationInput.focus();
+    });
+
     document.getElementById("calcRecBtn").addEventListener("click", () => {
       const hCm = Number.parseFloat(document.getElementById("userHeight").value);
       const wKg = Number.parseFloat(document.getElementById("userWeight").value);
-      const mins = Number.parseInt(document.getElementById("exerciseDuration").value, 10) || 50;
+      const mins = durationSelect.value === "custom"
+        ? Number.parseInt(customDurationInput.value, 10)
+        : (Number.parseInt(durationSelect.value, 10) || 50);
 
       if (!hCm || !wKg || hCm < 100 || hCm > 230 || wKg < 30 || wKg > 200) {
         showToast("請輸入有效的身高（100~230 cm）與體重（30~200 kg）。", "err");
         return;
       }
+      if (!mins || mins < 5 || mins > 300) {
+        showToast("請輸入有效的運動時間（5~300 分鐘）。", "err");
+        return;
+      }
 
-      // 儲存身高體重供後續報到自動算熱量
       const key = currentUser ? currentUser.studentId : "GUEST";
       bodyProfile[key] = { height: hCm, weight: wKg };
       saveAll();
@@ -746,7 +773,7 @@
       }).join("");
 
       document.getElementById("recResult").classList.remove("hidden");
-      showToast(`已依 BMI ${bmiFixed} 產生專屬運動推薦並儲存體重。`, "ok");
+      showToast(`已依 BMI ${bmiFixed}、${mins} 分鐘產生專屬運動推薦。`, "ok");
     });
 
     window.jumpToVenue = function(venueId) {
@@ -895,11 +922,7 @@
           disabled = "disabled";
         } else if (isShared) {
           cls += " shared";
-          if (matches.length > 0) {
-            label += `<br/>(共 ${matches.length} 組)`;
-          } else {
-            label += "<br/>(可共用)";
-          }
+          label += matches.length > 0 ? `<br/>(共 ${matches.length} 組)` : "<br/>(可共用)";
         } else if (matches.length > 0) {
           const teamHold = matches.find(b => b.role === "校隊");
           if (teamHold) {
@@ -994,10 +1017,9 @@
       `).join("");
     }
 
-    // 匯出 CSV 報表（含 UTF-8 BOM 避免 Excel 亂碼）
     document.getElementById("exportCsvBtn").addEventListener("click", () => {
       if (!currentUser || currentUser.role !== "管理員") return;
-      const headers = ["單號", "場館", "子場地", "日期", "課表時段", "預約人", "學號", "角色", "人數", "狀態", "已報到", "揪人缺額"];
+      const headers = ["單號", "場館", "子場地", "日期", "課表時段", "預約人", "學號", "角色", "人數", "狀態", "已報到"];
       const rows = bookings.map(b => [
         b.ticketId,
         b.venue,
@@ -1009,8 +1031,7 @@
         b.role,
         b.partySize || 1,
         b.status,
-        b.checkedIn ? "是" : "否",
-        b.recruitNeeded || 0
+        b.checkedIn ? "是" : "否"
       ]);
       const csv = [headers, ...rows]
         .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
@@ -1163,7 +1184,6 @@
       }
     });
 
-    // 加入行事曆 (.ics)
     document.getElementById("addCalendarBtn").addEventListener("click", () => {
       if (!latestTicket || latestTicket.status === "已取消" || latestTicket.status === "已駁回") {
         showToast("請先建立或選擇一筆有效的預約。", "warn");
@@ -1229,43 +1249,10 @@
       showToast(`已將 ${ticketId} 設為「${decision}」。`, decision === "已核准" ? "ok" : "warn");
     };
 
-    window.openRecruit = function(ticketId) {
-      const target = bookings.find(b => b.ticketId === ticketId);
-      if (!target) return;
-      const num = Number.parseInt(prompt("開放揪人！請問目前還缺幾個人？", String(target.recruitNeeded || 2)), 10);
-      if (Number.isNaN(num) || num < 0) return;
-      target.recruitNeeded = num;
-      saveAll();
-      renderBookingTable();
-      showToast(num > 0 ? `已開放揪人（缺 ${num} 人）。` : "已關閉揪人。", "ok");
-    };
-
-    window.joinRecruit = function(ticketId) {
-      if (!currentUser) {
-        showToast("請先登入帳號後再加入球局。", "warn");
-        return;
-      }
-      const target = bookings.find(b => b.ticketId === ticketId);
-      if (!target || !target.recruitNeeded || target.recruitNeeded <= 0) return;
-      if (!Array.isArray(target.joinedIds)) target.joinedIds = [];
-      if (target.studentId === currentUser.studentId || target.joinedIds.includes(currentUser.studentId)) {
-        showToast("你已經在這個球局裡了。", "warn");
-        return;
-      }
-      target.joinedIds.push(currentUser.studentId);
-      target.recruitNeeded -= 1;
-      target.partySize = (target.partySize || 1) + 1;
-      saveAll();
-      renderAll();
-      showToast(`成功加入 ${target.venue} 球局（剩餘缺額 ${target.recruitNeeded} 人）。`, "ok");
-    };
-
     function renderBookingTable() {
       let list = [...bookings];
       if (currentFilter === "mine") {
-        list = currentUser ? list.filter(b => b.studentId === currentUser.studentId || (b.joinedIds || []).includes(currentUser.studentId)) : [];
-      } else if (currentFilter === "recruiting") {
-        list = list.filter(b => b.status === "已核准" && (b.recruitNeeded || 0) > 0);
+        list = currentUser ? list.filter(b => b.studentId === currentUser.studentId) : [];
       } else if (currentFilter === "pending") {
         list = list.filter(b => b.status === "待審核");
       } else if (currentFilter === "active") {
@@ -1282,8 +1269,6 @@
         const isClosedStatus = b.status === "已取消" || b.status === "已駁回";
         const isOwner = currentUser && currentUser.studentId === b.studentId;
         const canCancel = currentUser && (currentUser.role === "管理員" || isOwner);
-        const need = b.recruitNeeded || 0;
-        const recruitBadge = need > 0 ? ` <span class="badge busy">缺 ${need} 人</span>` : "";
 
         return `
           <tr class="${isClosedStatus ? "status-cancelled" : ""}">
@@ -1293,15 +1278,13 @@
             <td>${b.slot}</td>
             <td>${b.user}</td>
             <td>${b.role}</td>
-            <td>${b.partySize} 人${recruitBadge}</td>
+            <td>${b.partySize} 人</td>
             <td>${b.status}${b.checkedIn && !isClosedStatus ? "（已報到）" : ""}</td>
             <td class="actions-cell">
               ${isClosedStatus
                 ? `<span style="color:#64748b;font-size:0.82rem;">已結束</span>`
                 : `
                   <button type="button" class="outline sm" onclick="viewTicket('${b.ticketId}')">查看 QR</button>
-                  ${isOwner && b.status === "已核准" ? `<button type="button" class="outline sm" onclick="openRecruit('${b.ticketId}')">揪人</button>` : ""}
-                  ${!isOwner && need > 0 && b.status === "已核准" ? `<button type="button" class="ok-btn sm" onclick="joinRecruit('${b.ticketId}')">+1 加入</button>` : ""}
                   ${isAdmin && b.status === "待審核" ? `
                     <button type="button" class="ok-btn sm" onclick="reviewBooking('${b.ticketId}', '已核准')">核准</button>
                     <button type="button" class="danger sm" onclick="reviewBooking('${b.ticketId}', '已駁回')">駁回</button>
@@ -1325,7 +1308,6 @@
       if (!confirm(`確定要取消預約 ${ticketId}（${target.venue} ${target.subVenue || ""} ${target.slot}）嗎？`)) return;
 
       target.status = "已取消";
-      target.recruitNeeded = 0;
       if (target.checkedIn) {
         const venue = venues.find(v => v.id === target.venueId);
         if (venue) {
@@ -1413,8 +1395,6 @@
         partySize,
         status: bookingStatus,
         checkedIn: false,
-        recruitNeeded: 0,
-        joinedIds: [],
         issuedAt: new Date().toISOString()
       };
 
@@ -1442,7 +1422,6 @@
       venue.current += (latestTicket.partySize || 1);
       syncLiveStatus(venue);
 
-      // 自動紀錄運動消耗熱量（依 50 分鐘一節課計算）
       let kcalText = "";
       if (currentUser) {
         const wKg = bodyProfile[currentUser.studentId]?.weight || bodyProfile["GUEST"]?.weight || 65;
@@ -1540,7 +1519,6 @@
         document.getElementById("currentUserRoleBadge").textContent = currentUser.role;
         userNameInput.value = `${currentUser.name} (${currentUser.studentId}／${currentUser.role})`;
 
-        // 自動帶回先前存的身高體重
         const p = bodyProfile[currentUser.studentId];
         if (p) {
           document.getElementById("userHeight").value = p.height;
