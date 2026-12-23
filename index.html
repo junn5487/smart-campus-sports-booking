@@ -147,6 +147,23 @@
     .badge.free { background: #dcfce7; color: #166534; }
     .badge.busy { background: #fef3c7; color: #92400e; }
     .badge.closed { background: #fee2e2; color: #991b1b; }
+    .crowd-row {
+      display: flex;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .crowd-row button {
+      margin-top: 0;
+      padding: 4px 6px;
+      font-size: 0.74rem;
+      border-radius: 6px;
+      background: #fff;
+      color: #475569;
+      border: 1px solid var(--border);
+    }
+    .crowd-row button.active-low { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .crowd-row button.active-mid { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .crowd-row button.active-high { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
     .slot-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
@@ -171,6 +188,8 @@
       border-color: var(--primary);
       box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.25);
     }
+    .slot-btn.shared { background: #e0f2fe; color: #075985; border-color: #7dd3fc; }
+    .slot-btn.shared.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
     .slot-btn.team { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
     .slot-btn.booked { background: #e2e8f0; color: #64748b; border-color: #cbd5e1; cursor: not-allowed; }
     .slot-legend {
@@ -232,8 +251,8 @@
     }
     #qrcode img, #qrcode canvas { max-width: 180px; height: auto; }
     .qr-text { font-size: 0.78rem; color: var(--muted); word-break: break-all; text-align: center; }
-    .btn-row { display: flex; gap: 8px; margin-top: 8px; }
-    .btn-row button { margin-top: 0; flex: 1; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .btn-row button { margin-top: 0; flex: 1; min-width: 110px; }
     pre {
       background: #0f172a;
       color: #e2e8f0;
@@ -375,7 +394,10 @@
 
     <!-- 管理員專屬面板 -->
     <section class="card hidden" id="adminPanel">
-      <h2>管理員面板｜場館開放狀態與校外申請審核</h2>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+        <h2 style="margin:0;">管理員面板｜場館開放狀態與報表匯出</h2>
+        <button type="button" id="exportCsvBtn" class="ok-btn sm">匯出預約報表 (.csv)</button>
+      </div>
       <div class="hint" style="margin-bottom:10px;">切換場館狀態後，學生端會即時看到「維護中」或「雨天暫停」且無法新增預約。</div>
       <div class="admin-grid" id="adminVenueGrid"></div>
     </section>
@@ -414,11 +436,11 @@
 
     <!-- 簡易數據儀表板 -->
     <section class="card">
-      <h2>數據儀表板（營運指標總覽）</h2>
+      <h2>數據儀表板（營運指標與我的運動紀錄）</h2>
       <div class="stats-grid" id="statsGrid"></div>
     </section>
 
-    <!-- 場館現場使用狀態（9 類場館，僅顯示目前人數） -->
+    <!-- 場館現場使用狀態（9 類場館，僅顯示目前人數 + 體感擁擠度） -->
     <section class="card">
       <h2>場館現場使用狀態（點擊 +1 加入，再按一次 -1；超過 2 小時自動歸零）</h2>
       <div class="venue-list" id="venueList"></div>
@@ -458,6 +480,7 @@
         <div class="slot-grid" id="slotGrid"></div>
         <div class="slot-legend">
           <span><span class="dot" style="background:#a7f3d0;border:1px solid #10b981;"></span>可預約</span>
+          <span><span class="dot" style="background:#bae6fd;border:1px solid #0284c7;"></span>共用場地（可多組預約）</span>
           <span><span class="dot" style="background:#fde68a;border:1px solid #f59e0b;"></span>校隊保留</span>
           <span><span class="dot" style="background:#cbd5e1;"></span>已被預約</span>
         </div>
@@ -473,6 +496,7 @@
         <div class="btn-row">
           <button id="checkinBtn" class="secondary" type="button">模擬 QR 報到</button>
           <button id="downloadQrBtn" class="outline" type="button">下載憑證圖片</button>
+          <button id="addCalendarBtn" class="outline" type="button">加入行事曆 (.ics)</button>
         </div>
         <button id="cancelCurrentBtn" class="danger" style="width:100%; margin-top:8px; padding:10px 12px;" type="button">取消目前這筆預約</button>
         <pre id="ticketJson">{}</pre>
@@ -481,10 +505,11 @@
 
     <section class="card">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
-        <h2 style="margin:0;">預約紀錄與管理</h2>
+        <h2 style="margin:0;">預約紀錄與管理（支援揪人併場）</h2>
         <div class="filter-tabs" style="margin:0;">
           <button type="button" class="outline active" data-filter="all">全部</button>
           <button type="button" class="outline" data-filter="mine">只看我的</button>
+          <button type="button" class="outline" data-filter="recruiting">揪人中</button>
           <button type="button" class="outline" data-filter="pending">待審核</button>
           <button type="button" class="outline" data-filter="active">隱藏已取消</button>
         </div>
@@ -515,9 +540,11 @@
       users: "sc_users_v2",
       session: "sc_session_v2",
       votes: "sc_votes_v3",
-      venues: "sc_venues_v6",
-      bookings: "sc_bookings_v5",
-      links: "sc_links_v1"
+      venues: "sc_venues_v7",
+      bookings: "sc_bookings_v6",
+      links: "sc_links_v1",
+      workoutLog: "sc_workout_log_v1",
+      profile: "sc_profile_v1"
     };
     const VOTE_TTL_MS = 2 * 60 * 60 * 1000;
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -540,16 +567,32 @@
       "第D節 21:10-22:00"
     ];
 
+    // 開放式共用場地（允許多組同時預約）
+    const SHARED_VENUE_IDS = new Set(["track", "pool", "gym"]);
+
+    // 各場館預設運動 MET 係數（用於 QR 報到自動紀錄熱量）
+    const VENUE_MET_MAP = {
+      basketball: 6.5,
+      volleyball: 4.5,
+      tennis: 7.0,
+      track: 6.0,
+      football: 7.0,
+      badminton: 5.5,
+      tabletennis: 4.0,
+      pool: 6.0,
+      gym: 5.5
+    };
+
     const defaultVenues = () => ([
-      { id: "basketball", name: "籃球場", subs: ["A 場", "B 場", "C 場", "D 場"], current: 0, live: "空閒", openStatus: "開放" },
-      { id: "volleyball", name: "排球場", subs: ["1 號場", "2 號場", "3 號場"], current: 0, live: "空閒", openStatus: "開放" },
-      { id: "tennis", name: "網球場", subs: ["1 號場", "2 號場"], current: 0, live: "空閒", openStatus: "開放" },
-      { id: "track", name: "操場", subs: ["跑道"], current: 0, live: "空閒", openStatus: "開放" },
-      { id: "football", name: "足球場", subs: ["全場", "半場 A", "半場 B"], current: 0, live: "空閒", openStatus: "開放" },
-      { id: "badminton", name: "羽球場", subs: ["1 號場", "2 號場", "3 號場", "4 號場", "5 號場", "6 號場"], current: 0, live: "空閒", openStatus: "開放" },
-      { id: "tabletennis", name: "桌球室", subs: ["1 號桌", "2 號桌", "3 號桌", "4 號桌", "5 號桌", "6 號桌"], current: 0, live: "空閒", openStatus: "開放" },
-      { id: "pool", name: "游泳池", subs: ["一般泳道", "快速泳道", "練習池"], current: 0, live: "空閒", openStatus: "開放" },
-      { id: "gym", name: "健身房", subs: ["自由重量區", "有氧器材區"], current: 0, live: "空閒", openStatus: "開放" }
+      { id: "basketball", name: "籃球場", subs: ["A 場", "B 場", "C 場", "D 場"], current: 0, live: "空閒", openStatus: "開放", crowd: "未回報" },
+      { id: "volleyball", name: "排球場", subs: ["1 號場", "2 號場", "3 號場"], current: 0, live: "空閒", openStatus: "開放", crowd: "未回報" },
+      { id: "tennis", name: "網球場", subs: ["1 號場", "2 號場"], current: 0, live: "空閒", openStatus: "開放", crowd: "未回報" },
+      { id: "track", name: "操場", subs: ["跑道"], current: 0, live: "空閒", openStatus: "開放", crowd: "未回報" },
+      { id: "football", name: "足球場", subs: ["全場", "半場 A", "半場 B"], current: 0, live: "空閒", openStatus: "開放", crowd: "未回報" },
+      { id: "badminton", name: "羽球場", subs: ["1 號場", "2 號場", "3 號場", "4 號場", "5 號場", "6 號場"], current: 0, live: "空閒", openStatus: "開放", crowd: "未回報" },
+      { id: "tabletennis", name: "桌球室", subs: ["1 號桌", "2 號桌", "3 號桌", "4 號桌", "5 號桌", "6 號桌"], current: 0, live: "空閒", openStatus: "開放", crowd: "未回報" },
+      { id: "pool", name: "游泳池", subs: ["一般泳道", "快速泳道", "練習池"], current: 0, live: "空閒", openStatus: "開放", crowd: "未回報" },
+      { id: "gym", name: "健身房", subs: ["自由重量區", "有氧器材區"], current: 0, live: "空閒", openStatus: "開放", crowd: "未回報" }
     ]);
 
     const defaultBookings = () => ([
@@ -565,7 +608,9 @@
         studentId: "TEAM",
         partySize: 10,
         status: "已核准",
-        checkedIn: false
+        checkedIn: false,
+        recruitNeeded: 0,
+        joinedIds: []
       }
     ]);
 
@@ -587,6 +632,8 @@
     let venues = JSON.parse(localStorage.getItem(STORAGE_KEYS.venues) || "null") || defaultVenues();
     let bookings = JSON.parse(localStorage.getItem(STORAGE_KEYS.bookings) || "null") || defaultBookings();
     let links = JSON.parse(localStorage.getItem(STORAGE_KEYS.links) || '{"git":"","demo":""}');
+    let workoutLog = JSON.parse(localStorage.getItem(STORAGE_KEYS.workoutLog) || "{}");
+    let bodyProfile = JSON.parse(localStorage.getItem(STORAGE_KEYS.profile) || "{}");
     let latestTicket = null;
     let selectedSlot = timeSlots[0];
     let currentFilter = "all";
@@ -624,7 +671,6 @@
       if (changed) saveAll();
     }
 
-    // 推薦運動系統（MET 計算熱量）
     const exerciseCatalog = {
       underweight: [
         { name: "重訓（自由重量）", venueId: "gym", met: 5.0, reason: "增加肌肉量與基礎代謝，搭配均衡蛋白質攝取" },
@@ -652,6 +698,11 @@
         showToast("請輸入有效的身高（100~230 cm）與體重（30~200 kg）。", "err");
         return;
       }
+
+      // 儲存身高體重供後續報到自動算熱量
+      const key = currentUser ? currentUser.studentId : "GUEST";
+      bodyProfile[key] = { height: hCm, weight: wKg };
+      saveAll();
 
       const hM = hCm / 100;
       const bmi = wKg / (hM * hM);
@@ -695,7 +746,7 @@
       }).join("");
 
       document.getElementById("recResult").classList.remove("hidden");
-      showToast(`已依 BMI ${bmiFixed} 產生專屬運動推薦。`, "ok");
+      showToast(`已依 BMI ${bmiFixed} 產生專屬運動推薦並儲存體重。`, "ok");
     });
 
     window.jumpToVenue = function(venueId) {
@@ -759,6 +810,8 @@
       localStorage.setItem(STORAGE_KEYS.venues, JSON.stringify(venues));
       localStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(bookings));
       localStorage.setItem(STORAGE_KEYS.links, JSON.stringify(links));
+      localStorage.setItem(STORAGE_KEYS.workoutLog, JSON.stringify(workoutLog));
+      localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(bodyProfile));
     }
 
     function showToast(text, type = "ok") {
@@ -807,8 +860,9 @@
     function updateVenueHint() {
       const v = venues.find(item => item.id === venueSelect.value);
       if (!v) return;
+      const sharedText = SHARED_VENUE_IDS.has(v.id) ? "｜開放式共用場地（允許多組同時預約）" : "";
       const statusNote = v.openStatus === "開放" ? "開放預約中" : `目前${v.openStatus}`;
-      venueHint.textContent = `${v.name}／${subVenueSelect.value}｜目前現場 ${v.current} 人｜${statusNote}`;
+      venueHint.textContent = `${v.name}／${subVenueSelect.value}｜目前現場 ${v.current} 人｜${statusNote}${sharedText}`;
     }
 
     venueSelect.addEventListener("change", updateSubVenues);
@@ -821,9 +875,10 @@
       const date = bookDateInput.value || todayStr;
       const v = venues.find(item => item.id === venueId);
       const isClosed = v && v.openStatus !== "開放";
+      const isShared = SHARED_VENUE_IDS.has(venueId);
 
       slotGrid.innerHTML = timeSlots.map(slot => {
-        const existing = bookings.find(b =>
+        const matches = bookings.filter(b =>
           b.venueId === venueId &&
           b.subVenue === subVenue &&
           (b.date || todayStr) === date &&
@@ -834,11 +889,20 @@
         let cls = "slot-btn";
         let label = slot.replace(" ", "<br/>");
         let disabled = "";
+
         if (isClosed) {
           cls += " booked";
           disabled = "disabled";
-        } else if (existing) {
-          if (existing.role === "校隊") {
+        } else if (isShared) {
+          cls += " shared";
+          if (matches.length > 0) {
+            label += `<br/>(共 ${matches.length} 組)`;
+          } else {
+            label += "<br/>(可共用)";
+          }
+        } else if (matches.length > 0) {
+          const teamHold = matches.find(b => b.role === "校隊");
+          if (teamHold) {
             cls += " team";
             label += "<br/>(校隊)";
             if (!currentUser || (currentUser.role !== "管理員" && currentUser.role !== "校隊")) {
@@ -897,11 +961,20 @@
       todayBookings.forEach(b => { countByVenue[b.venue] = (countByVenue[b.venue] || 0) + 1; });
       const topVenue = Object.entries(countByVenue).sort((a, b) => b[1] - a[1])[0]?.[0] || "尚無資料";
 
+      const myLog = currentUser && workoutLog[currentUser.studentId]
+        ? workoutLog[currentUser.studentId]
+        : { sessions: 0, kcal: 0 };
+
       statsGrid.innerHTML = `
         <div class="stat-box"><div class="stat-label">今日有效預約</div><div class="stat-value">${todayBookings.length} 筆</div></div>
         <div class="stat-box"><div class="stat-label">報到履約率</div><div class="stat-value">${fulfillRate}%</div></div>
         <div class="stat-box"><div class="stat-label">待審核申請</div><div class="stat-value">${pendingCount} 筆</div></div>
         <div class="stat-box"><div class="stat-label">今日最熱門場館</div><div class="stat-value" style="font-size:1.15rem;">${topVenue}</div></div>
+        <div class="stat-box" style="background:#f0fdfa;border-color:#99f6e4;">
+          <div class="stat-label">我的累計消耗熱量</div>
+          <div class="stat-value" style="color:#0f766e;">${myLog.kcal} kcal</div>
+          <div class="hint">累計完成 ${myLog.sessions} 次報到</div>
+        </div>
       `;
     }
 
@@ -921,6 +994,37 @@
       `).join("");
     }
 
+    // 匯出 CSV 報表（含 UTF-8 BOM 避免 Excel 亂碼）
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      if (!currentUser || currentUser.role !== "管理員") return;
+      const headers = ["單號", "場館", "子場地", "日期", "課表時段", "預約人", "學號", "角色", "人數", "狀態", "已報到", "揪人缺額"];
+      const rows = bookings.map(b => [
+        b.ticketId,
+        b.venue,
+        b.subVenue || "",
+        b.date || todayStr,
+        b.slot,
+        b.user,
+        b.studentId || "",
+        b.role,
+        b.partySize || 1,
+        b.status,
+        b.checkedIn ? "是" : "否",
+        b.recruitNeeded || 0
+      ]);
+      const csv = [headers, ...rows]
+        .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+        .join("\r\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `NTUST_場館預約報表_${todayStr}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("已匯出 CSV 報表。", "ok");
+    });
+
     window.setVenueOpenStatus = function(venueId, status) {
       if (!currentUser || currentUser.role !== "管理員") return;
       const v = venues.find(item => item.id === venueId);
@@ -931,6 +1035,19 @@
       initVenueSelects();
       renderAll();
       showToast(`${v.name} 狀態已切換為「${status}」。`, status === "開放" ? "ok" : "warn");
+    };
+
+    window.setCrowdLevel = function(venueId, level) {
+      if (!currentUser) {
+        showToast("請先登入後再回報擁擠度。", "warn");
+        return;
+      }
+      const v = venues.find(item => item.id === venueId);
+      if (!v) return;
+      v.crowd = level;
+      saveAll();
+      renderVenues();
+      showToast(`已回報 ${v.name} 體感為「${level}」。`, "ok");
     };
 
     function renderVenues() {
@@ -949,6 +1066,7 @@
         const btnText = isClosed ? v.openStatus : (isCheckedInByMe ? "-1（再按一次減少）" : "+1");
         const btnClass = isCheckedInByMe ? "secondary" : "";
         const disabledAttr = isClosed ? "disabled" : "";
+        const crowd = v.crowd || "未回報";
 
         return `
           <div class="venue-item ${isClosed ? "closed" : ""}">
@@ -960,7 +1078,12 @@
             <div class="headcount-editor">
               <button type="button" class="${btnClass}" ${disabledAttr} onclick="toggleHeadcount('${v.id}')">${btnText}</button>
             </div>
-            <div class="vote-note">${!currentUser ? "登入後可按 +1（再按一次 -1）" : (isCheckedInByMe ? "已計入 +1（2 小時後自動歸零）" : "點擊 +1 將目前人數加一")}</div>
+            <div class="crowd-row">
+              <button type="button" class="${crowd === "空曠" ? "active-low" : ""}" onclick="setCrowdLevel('${v.id}','空曠')">空曠</button>
+              <button type="button" class="${crowd === "普通" ? "active-mid" : ""}" onclick="setCrowdLevel('${v.id}','普通')">普通</button>
+              <button type="button" class="${crowd === "擁擠" ? "active-high" : ""}" onclick="setCrowdLevel('${v.id}','擁擠')">擁擠</button>
+            </div>
+            <div class="vote-note">體感：${crowd}｜${!currentUser ? "登入後可按 +1" : (isCheckedInByMe ? "已計入 +1（2 小時自動歸零）" : "點擊 +1 回報在場")}</div>
             <div style="font-size:0.82rem;color:#334155;">預約人數：<strong>${reservedHeadcount}</strong> 人</div>
             <div style="font-size:0.78rem;color:#475569;">已排程：${bookingText}</div>
           </div>
@@ -1040,6 +1163,40 @@
       }
     });
 
+    // 加入行事曆 (.ics)
+    document.getElementById("addCalendarBtn").addEventListener("click", () => {
+      if (!latestTicket || latestTicket.status === "已取消" || latestTicket.status === "已駁回") {
+        showToast("請先建立或選擇一筆有效的預約。", "warn");
+        return;
+      }
+      const timeMatch = latestTicket.slot.match(/(\d{2}):(\d{2})-(\d{2}):(\d{2})/);
+      const d = (latestTicket.date || todayStr).replace(/-/g, "");
+      const startT = timeMatch ? `${d}T${timeMatch[1]}${timeMatch[2]}00` : `${d}T090000`;
+      const endT = timeMatch ? `${d}T${timeMatch[3]}${timeMatch[4]}00` : `${d}T100000`;
+      const ics = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//NTUST Sports Booking//ZH",
+        "BEGIN:VEVENT",
+        `UID:${latestTicket.ticketId}@ntust-sports`,
+        `SUMMARY:臺科大場館預約：${latestTicket.venue}（${latestTicket.subVenue || "全區"}）`,
+        `DESCRIPTION:單號 ${latestTicket.ticketId}｜人數 ${latestTicket.partySize} 人｜請攜帶 QR Code 報到`,
+        `LOCATION:國立臺灣科技大學 ${latestTicket.venue}`,
+        `DTSTART:${startT}`,
+        `DTEND:${endT}`,
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${latestTicket.ticketId}.ics`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("已下載行事曆檔案（.ics）。", "ok");
+    });
+
     document.querySelectorAll(".filter-tabs button").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".filter-tabs button").forEach(b => b.classList.remove("active"));
@@ -1072,10 +1229,43 @@
       showToast(`已將 ${ticketId} 設為「${decision}」。`, decision === "已核准" ? "ok" : "warn");
     };
 
+    window.openRecruit = function(ticketId) {
+      const target = bookings.find(b => b.ticketId === ticketId);
+      if (!target) return;
+      const num = Number.parseInt(prompt("開放揪人！請問目前還缺幾個人？", String(target.recruitNeeded || 2)), 10);
+      if (Number.isNaN(num) || num < 0) return;
+      target.recruitNeeded = num;
+      saveAll();
+      renderBookingTable();
+      showToast(num > 0 ? `已開放揪人（缺 ${num} 人）。` : "已關閉揪人。", "ok");
+    };
+
+    window.joinRecruit = function(ticketId) {
+      if (!currentUser) {
+        showToast("請先登入帳號後再加入球局。", "warn");
+        return;
+      }
+      const target = bookings.find(b => b.ticketId === ticketId);
+      if (!target || !target.recruitNeeded || target.recruitNeeded <= 0) return;
+      if (!Array.isArray(target.joinedIds)) target.joinedIds = [];
+      if (target.studentId === currentUser.studentId || target.joinedIds.includes(currentUser.studentId)) {
+        showToast("你已經在這個球局裡了。", "warn");
+        return;
+      }
+      target.joinedIds.push(currentUser.studentId);
+      target.recruitNeeded -= 1;
+      target.partySize = (target.partySize || 1) + 1;
+      saveAll();
+      renderAll();
+      showToast(`成功加入 ${target.venue} 球局（剩餘缺額 ${target.recruitNeeded} 人）。`, "ok");
+    };
+
     function renderBookingTable() {
       let list = [...bookings];
       if (currentFilter === "mine") {
-        list = currentUser ? list.filter(b => b.studentId === currentUser.studentId) : [];
+        list = currentUser ? list.filter(b => b.studentId === currentUser.studentId || (b.joinedIds || []).includes(currentUser.studentId)) : [];
+      } else if (currentFilter === "recruiting") {
+        list = list.filter(b => b.status === "已核准" && (b.recruitNeeded || 0) > 0);
       } else if (currentFilter === "pending") {
         list = list.filter(b => b.status === "待審核");
       } else if (currentFilter === "active") {
@@ -1090,7 +1280,11 @@
 
       bookingTableBody.innerHTML = list.map(b => {
         const isClosedStatus = b.status === "已取消" || b.status === "已駁回";
-        const canCancel = currentUser && (currentUser.role === "管理員" || currentUser.studentId === b.studentId);
+        const isOwner = currentUser && currentUser.studentId === b.studentId;
+        const canCancel = currentUser && (currentUser.role === "管理員" || isOwner);
+        const need = b.recruitNeeded || 0;
+        const recruitBadge = need > 0 ? ` <span class="badge busy">缺 ${need} 人</span>` : "";
+
         return `
           <tr class="${isClosedStatus ? "status-cancelled" : ""}">
             <td>${b.ticketId}</td>
@@ -1099,13 +1293,15 @@
             <td>${b.slot}</td>
             <td>${b.user}</td>
             <td>${b.role}</td>
-            <td>${b.partySize} 人</td>
+            <td>${b.partySize} 人${recruitBadge}</td>
             <td>${b.status}${b.checkedIn && !isClosedStatus ? "（已報到）" : ""}</td>
             <td class="actions-cell">
               ${isClosedStatus
                 ? `<span style="color:#64748b;font-size:0.82rem;">已結束</span>`
                 : `
                   <button type="button" class="outline sm" onclick="viewTicket('${b.ticketId}')">查看 QR</button>
+                  ${isOwner && b.status === "已核准" ? `<button type="button" class="outline sm" onclick="openRecruit('${b.ticketId}')">揪人</button>` : ""}
+                  ${!isOwner && need > 0 && b.status === "已核准" ? `<button type="button" class="ok-btn sm" onclick="joinRecruit('${b.ticketId}')">+1 加入</button>` : ""}
                   ${isAdmin && b.status === "待審核" ? `
                     <button type="button" class="ok-btn sm" onclick="reviewBooking('${b.ticketId}', '已核准')">核准</button>
                     <button type="button" class="danger sm" onclick="reviewBooking('${b.ticketId}', '已駁回')">駁回</button>
@@ -1129,6 +1325,7 @@
       if (!confirm(`確定要取消預約 ${ticketId}（${target.venue} ${target.subVenue || ""} ${target.slot}）嗎？`)) return;
 
       target.status = "已取消";
+      target.recruitNeeded = 0;
       if (target.checkedIn) {
         const venue = venues.find(v => v.id === target.venueId);
         if (venue) {
@@ -1188,6 +1385,7 @@
         return;
       }
 
+      const isShared = SHARED_VENUE_IDS.has(venueId);
       const conflict = bookings.find(b =>
         b.venueId === venueId &&
         b.subVenue === subVenue &&
@@ -1196,7 +1394,7 @@
         b.status !== "已取消" &&
         b.status !== "已駁回"
       );
-      if (conflict && currentUser.role !== "管理員") {
+      if (!isShared && conflict && currentUser.role !== "管理員") {
         setMsg(`衝突檢查失敗：${venue.name}（${subVenue}）在 ${date} ${selectedSlot} 已被預約。`, "err");
         return;
       }
@@ -1215,6 +1413,8 @@
         partySize,
         status: bookingStatus,
         checkedIn: false,
+        recruitNeeded: 0,
+        joinedIds: [],
         issuedAt: new Date().toISOString()
       };
 
@@ -1241,10 +1441,23 @@
       latestTicket.checkedInAt = new Date().toISOString();
       venue.current += (latestTicket.partySize || 1);
       syncLiveStatus(venue);
+
+      // 自動紀錄運動消耗熱量（依 50 分鐘一節課計算）
+      let kcalText = "";
+      if (currentUser) {
+        const wKg = bodyProfile[currentUser.studentId]?.weight || bodyProfile["GUEST"]?.weight || 65;
+        const met = VENUE_MET_MAP[latestTicket.venueId] || 5.5;
+        const burned = Math.round(met * wKg * (50 / 60));
+        if (!workoutLog[currentUser.studentId]) workoutLog[currentUser.studentId] = { sessions: 0, kcal: 0 };
+        workoutLog[currentUser.studentId].sessions += 1;
+        workoutLog[currentUser.studentId].kcal += burned;
+        kcalText = `，已累計本次運動約 ${burned} kcal`;
+      }
+
       saveAll();
       ticketJson.textContent = JSON.stringify(latestTicket, null, 2);
       renderAll();
-      setMsg(`QR 報到完成：${venue.name} 目前人數 ${venue.current} 人。`, "ok");
+      setMsg(`QR 報到完成：${venue.name} 目前人數 ${venue.current} 人${kcalText}。`, "ok");
     });
 
     document.getElementById("cancelCurrentBtn").addEventListener("click", () => {
@@ -1326,6 +1539,13 @@
         document.getElementById("currentUserIdBadge").textContent = currentUser.studentId;
         document.getElementById("currentUserRoleBadge").textContent = currentUser.role;
         userNameInput.value = `${currentUser.name} (${currentUser.studentId}／${currentUser.role})`;
+
+        // 自動帶回先前存的身高體重
+        const p = bodyProfile[currentUser.studentId];
+        if (p) {
+          document.getElementById("userHeight").value = p.height;
+          document.getElementById("userWeight").value = p.weight;
+        }
       } else {
         loggedOutView.classList.remove("hidden");
         loggedInView.classList.add("hidden");
