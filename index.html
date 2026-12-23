@@ -114,6 +114,7 @@
       align-items: end;
     }
     .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-row-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
     .stat-box {
       background: #f8fafc;
@@ -148,19 +149,20 @@
     .badge.closed { background: #fee2e2; color: #991b1b; }
     .slot-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
       gap: 8px;
       margin-top: 6px;
     }
     .slot-btn {
       margin-top: 0;
       padding: 8px 6px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: #ecfdf5;
       color: #065f46;
       font-weight: 600;
+      line-height: 1.3;
     }
     .slot-btn:hover:not(:disabled) { background: #d1fae5; }
     .slot-btn.selected {
@@ -169,17 +171,8 @@
       border-color: var(--primary);
       box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.25);
     }
-    .slot-btn.team {
-      background: #fef3c7;
-      color: #92400e;
-      border-color: #fcd34d;
-    }
-    .slot-btn.booked {
-      background: #e2e8f0;
-      color: #64748b;
-      border-color: #cbd5e1;
-      cursor: not-allowed;
-    }
+    .slot-btn.team { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .slot-btn.booked { background: #e2e8f0; color: #64748b; border-color: #cbd5e1; cursor: not-allowed; }
     .slot-legend {
       display: flex;
       flex-wrap: wrap;
@@ -195,6 +188,29 @@
       border-radius: 3px;
       margin-right: 4px;
       vertical-align: middle;
+    }
+    .rec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .rec-card {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: grid;
+      gap: 4px;
+      font-size: 0.88rem;
+    }
+    .rec-summary {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      font-size: 0.92rem;
     }
     .headcount-editor button { width: 100%; margin-top: 0; padding: 8px 10px; font-size: 0.9rem; }
     .vote-note, .hint { font-size: 0.79rem; color: var(--muted); }
@@ -364,6 +380,38 @@
       <div class="admin-grid" id="adminVenueGrid"></div>
     </section>
 
+    <!-- 個人化推薦運動系統 -->
+    <section class="card" id="recommendSection">
+      <h2>推薦運動系統（依身高體重預估消耗熱量與運動量）</h2>
+      <div class="form-row-3">
+        <div>
+          <label for="userHeight">身高（cm）</label>
+          <input id="userHeight" type="number" min="100" max="230" step="0.1" placeholder="例如：172" />
+        </div>
+        <div>
+          <label for="userWeight">體重（kg）</label>
+          <input id="userWeight" type="number" min="30" max="200" step="0.1" placeholder="例如：65" />
+        </div>
+        <div>
+          <label for="exerciseDuration">預計單次運動時間（分鐘）</label>
+          <select id="exerciseDuration">
+            <option value="30">30 分鐘</option>
+            <option value="45">45 分鐘</option>
+            <option value="50" selected>50 分鐘（1 節課）</option>
+            <option value="60">60 分鐘</option>
+            <option value="90">90 分鐘</option>
+          </select>
+        </div>
+        <div>
+          <button type="button" id="calcRecBtn" style="margin-top:0;">產生推薦運動與熱量</button>
+        </div>
+      </div>
+      <div id="recResult" class="hidden">
+        <div id="recSummary" class="rec-summary"></div>
+        <div id="recGrid" class="rec-grid"></div>
+      </div>
+    </section>
+
     <!-- 簡易數據儀表板 -->
     <section class="card">
       <h2>數據儀表板（營運指標總覽）</h2>
@@ -378,7 +426,7 @@
 
     <div class="grid-2">
       <section class="card">
-        <h2>建立預約與子場地衝突檢查</h2>
+        <h2>建立預約與子場地衝突檢查（臺科大課表時段）</h2>
 
         <label for="userName">預約人（依登入帳號與角色自動帶入）</label>
         <input id="userName" type="text" placeholder="請先登入帳號" readonly />
@@ -406,7 +454,7 @@
         </div>
         <div id="venueHint" class="hint" style="margin-top:4px;"></div>
 
-        <label>選擇時段（07:00~22:00，每 1 小時一區間）</label>
+        <label>選擇臺科大課表時段（第 1～10 節、晚間 A～D 節）</label>
         <div class="slot-grid" id="slotGrid"></div>
         <div class="slot-legend">
           <span><span class="dot" style="background:#a7f3d0;border:1px solid #10b981;"></span>可預約</span>
@@ -448,7 +496,7 @@
               <th>單號</th>
               <th>場館／子場地</th>
               <th>日期</th>
-              <th>時段</th>
+              <th>課表時段</th>
               <th>預約人</th>
               <th>角色</th>
               <th>人數</th>
@@ -467,23 +515,36 @@
       users: "sc_users_v2",
       session: "sc_session_v2",
       votes: "sc_votes_v3",
-      venues: "sc_venues_v5",
-      bookings: "sc_bookings_v4",
+      venues: "sc_venues_v6",
+      bookings: "sc_bookings_v5",
       links: "sc_links_v1"
     };
-    const VOTE_TTL_MS = 2 * 60 * 60 * 1000; // 2 小時自動逾期
+    const VOTE_TTL_MS = 2 * 60 * 60 * 1000;
     const todayStr = new Date().toISOString().slice(0, 10);
 
-    const timeSlots = Array.from({ length: 15 }, (_, i) => {
-      const h = 7 + i;
-      return `${String(h).padStart(2, "0")}:00-${String(h + 1).padStart(2, "0")}:00`;
-    });
+    // 臺科大課表節次與時間
+    const timeSlots = [
+      "第1節 08:10-09:00",
+      "第2節 09:10-10:00",
+      "第3節 10:20-11:10",
+      "第4節 11:20-12:10",
+      "第5節 12:20-13:10",
+      "第6節 13:20-14:10",
+      "第7節 14:20-15:10",
+      "第8節 15:30-16:20",
+      "第9節 16:30-17:20",
+      "第10節 17:30-18:20",
+      "第A節 18:25-19:15",
+      "第B節 19:20-20:10",
+      "第C節 20:15-21:05",
+      "第D節 21:10-22:00"
+    ];
 
     const defaultVenues = () => ([
       { id: "basketball", name: "籃球場", subs: ["A 場", "B 場", "C 場", "D 場"], current: 0, live: "空閒", openStatus: "開放" },
       { id: "volleyball", name: "排球場", subs: ["1 號場", "2 號場", "3 號場"], current: 0, live: "空閒", openStatus: "開放" },
       { id: "tennis", name: "網球場", subs: ["1 號場", "2 號場"], current: 0, live: "空閒", openStatus: "開放" },
-      { id: "track", name: "操場", subs: ["跑道", "中央草坪"], current: 0, live: "空閒", openStatus: "開放" },
+      { id: "track", name: "操場", subs: ["跑道"], current: 0, live: "空閒", openStatus: "開放" },
       { id: "football", name: "足球場", subs: ["全場", "半場 A", "半場 B"], current: 0, live: "空閒", openStatus: "開放" },
       { id: "badminton", name: "羽球場", subs: ["1 號場", "2 號場", "3 號場", "4 號場", "5 號場", "6 號場"], current: 0, live: "空閒", openStatus: "開放" },
       { id: "tabletennis", name: "桌球室", subs: ["1 號桌", "2 號桌", "3 號桌", "4 號桌", "5 號桌", "6 號桌"], current: 0, live: "空閒", openStatus: "開放" },
@@ -498,7 +559,7 @@
         venue: "籃球場",
         subVenue: "A 場",
         date: todayStr,
-        slot: "18:00-19:00",
+        slot: "第A節 18:25-19:15",
         role: "校隊",
         user: "校隊保留時段",
         studentId: "TEAM",
@@ -508,7 +569,6 @@
       }
     ]);
 
-    // SHA-256 雜湊（Web Crypto API，若環境不支援則退回簡易雜湊）
     async function hashPassword(pw) {
       if (window.crypto && window.crypto.subtle) {
         const enc = new TextEncoder().encode("sc_salt_" + pw);
@@ -532,7 +592,6 @@
     let currentFilter = "all";
     let toastTimer = null;
 
-    // 確保內建管理員測試帳號存在
     async function ensureDefaultAdmin() {
       if (!users["ADMIN"]) {
         users["ADMIN"] = {
@@ -545,7 +604,6 @@
       }
     }
 
-    // 清除超過 2 小時的 +1 紀錄並扣回人數
     function pruneExpiredVotes() {
       const now = Date.now();
       let changed = false;
@@ -565,6 +623,86 @@
       });
       if (changed) saveAll();
     }
+
+    // 推薦運動系統（MET 計算熱量）
+    const exerciseCatalog = {
+      underweight: [
+        { name: "重訓（自由重量）", venueId: "gym", met: 5.0, reason: "增加肌肉量與基礎代謝，搭配均衡蛋白質攝取" },
+        { name: "慢跑／快走（跑道）", venueId: "track", met: 6.0, reason: "溫和提升心肺耐力，避免過度消耗熱量" },
+        { name: "桌球", venueId: "tabletennis", met: 4.0, reason: "低衝擊且能訓練反應與協調性" }
+      ],
+      normal: [
+        { name: "羽球", venueId: "badminton", met: 5.5, reason: "兼顧心肺有氧與爆發力，適合維持體能" },
+        { name: "籃球", venueId: "basketball", met: 6.5, reason: "全身性間歇運動，適合與同學組隊" },
+        { name: "游泳（中低強度）", venueId: "pool", met: 6.0, reason: "不傷關節，能有效訓練全身肌群" }
+      ],
+      overweight: [
+        { name: "游泳（自由式／蛙式）", venueId: "pool", met: 6.0, reason: "水阻高、關節負擔低，最適合安全減脂" },
+        { name: "快走／間歇慢跑（跑道）", venueId: "track", met: 5.0, reason: "穩定燃脂並循序漸進強化心肺功能" },
+        { name: "有氧器材（健身房）", venueId: "gym", met: 5.5, reason: "可自行控制強度與坡度，降低運動傷害風險" }
+      ]
+    };
+
+    document.getElementById("calcRecBtn").addEventListener("click", () => {
+      const hCm = Number.parseFloat(document.getElementById("userHeight").value);
+      const wKg = Number.parseFloat(document.getElementById("userWeight").value);
+      const mins = Number.parseInt(document.getElementById("exerciseDuration").value, 10) || 50;
+
+      if (!hCm || !wKg || hCm < 100 || hCm > 230 || wKg < 30 || wKg > 200) {
+        showToast("請輸入有效的身高（100~230 cm）與體重（30~200 kg）。", "err");
+        return;
+      }
+
+      const hM = hCm / 100;
+      const bmi = wKg / (hM * hM);
+      const bmiFixed = bmi.toFixed(1);
+      let category, groupKey, weeklyPlan;
+
+      if (bmi < 18.5) {
+        category = "體重過輕";
+        groupKey = "underweight";
+        weeklyPlan = "建議運動量：每週 3 天、每次 30～45 分鐘，以肌力訓練為主、低至中強度有氧為輔。";
+      } else if (bmi < 24) {
+        category = "健康體位";
+        groupKey = "normal";
+        weeklyPlan = "建議運動量：每週 3～5 天、每次 45～60 分鐘（累積達 150 分鐘中高強度運動）。";
+      } else {
+        category = "過重／需減脂";
+        groupKey = "overweight";
+        weeklyPlan = "建議運動量：每週 4～5 天、每次 45～60 分鐘，優先選擇低關節衝擊的有氧運動並循序漸進。";
+      }
+
+      const hours = mins / 60;
+      const recs = exerciseCatalog[groupKey];
+
+      document.getElementById("recSummary").innerHTML = `
+        <strong>您的 BMI：${bmiFixed}</strong>（<span class="badge ${groupKey === "normal" ? "free" : "busy"}">${category}</span>）<br/>
+        <span style="color:#334155;">${weeklyPlan}</span>
+      `;
+
+      document.getElementById("recGrid").innerHTML = recs.map(item => {
+        const kcal = Math.round(item.met * wKg * hours);
+        const venueObj = venues.find(v => v.id === item.venueId);
+        const venueName = venueObj ? venueObj.name : "";
+        return `
+          <div class="rec-card">
+            <strong>${item.name}（${venueName}）</strong>
+            <div>預估消耗熱量：<strong>約 ${kcal} kcal</strong>（${mins} 分鐘）</div>
+            <div class="hint">MET 係數：${item.met}｜${item.reason}</div>
+            <button type="button" class="outline sm" style="margin-top:6px;" onclick="jumpToVenue('${item.venueId}')">前往預約${venueName}</button>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("recResult").classList.remove("hidden");
+      showToast(`已依 BMI ${bmiFixed} 產生專屬運動推薦。`, "ok");
+    });
+
+    window.jumpToVenue = function(venueId) {
+      venueSelect.value = venueId;
+      updateSubVenues();
+      venueSelect.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
 
     const venueSelect = document.getElementById("venue");
     const subVenueSelect = document.getElementById("subVenue");
@@ -694,7 +832,7 @@
           b.status !== "已駁回"
         );
         let cls = "slot-btn";
-        let label = slot;
+        let label = slot.replace(" ", "<br/>");
         let disabled = "";
         if (isClosed) {
           cls += " booked";
@@ -702,13 +840,13 @@
         } else if (existing) {
           if (existing.role === "校隊") {
             cls += " team";
-            label += " (校隊)";
+            label += "<br/>(校隊)";
             if (!currentUser || (currentUser.role !== "管理員" && currentUser.role !== "校隊")) {
               disabled = "disabled";
             }
           } else {
             cls += " booked";
-            label += " (已約)";
+            label += "<br/>(已約)";
             if (!currentUser || currentUser.role !== "管理員") disabled = "disabled";
           }
         }
