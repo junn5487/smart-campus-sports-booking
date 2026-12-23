@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智慧校園運動場館管理與預約系統</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #182230;
+      --muted: #5b687a;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --border: #d9e1ec;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --ok: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 20px 24px;
+    }
+    header .meta { color: #cbd5e1; font-size: 0.92rem; margin-top: 6px; }
+    .container { max-width: 1120px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin: 10px 0 4px; }
+    select, input, button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #334155; }
+    .venue-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .venue-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #f8fafc;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-right: 6px;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .msg { margin-top: 10px; font-size: 0.92rem; font-weight: 600; }
+    .msg.ok { color: var(--ok); }
+    .msg.err { color: var(--danger); }
+    .msg.warn { color: var(--warn); }
+    #qrcode {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 200px;
+      padding: 16px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      background: #fff;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>智慧校園運動場館管理與預約系統</h1>
+    <div class="meta">
+      系所／班級：機械二甲、丙｜組員：程敬文、楊芮銨、江翊睿｜
+      Git URL: <code>https://github.com/&lt;org-or-user&gt;/smart-campus-sports-booking</code>｜
+      Demo URL: <code>https://&lt;your-demo-domain&gt;/</code>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>六類場館狀態（預約狀態軸 vs. 現場使用狀態軸）</h2>
+      <div class="venue-list" id="venueList"></div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>建立預約與衝突檢查</h2>
+        <label for="role">角色身分</label>
+        <select id="role">
+          <option value="一般學生">一般學生</option>
+          <option value="校隊">校隊（保留時段申請）</option>
+          <option value="校外人士">校外人士（待審核）</option>
+          <option value="管理員">管理員</option>
+        </select>
+
+        <label for="userName">預約人姓名／學號</label>
+        <input id="userName" type="text" value="程敬文 (B11200001)" />
+
+        <label for="venue">場館</label>
+        <select id="venue"></select>
+
+        <label for="slot">時段</label>
+        <select id="slot">
+          <option value="09:00-10:00">09:00-10:00</option>
+          <option value="14:00-15:00">14:00-15:00</option>
+          <option value="15:00-16:00">15:00-16:00</option>
+          <option value="18:00-19:00">18:00-19:00</option>
+        </select>
+
+        <button id="submitBtn">送出預約並生成 QR Code</button>
+        <button id="releaseBtn" class="secondary" type="button">模擬校隊提前釋出 18:00-19:00 保留時段</button>
+        <div id="statusMsg" class="msg"></div>
+      </section>
+
+      <section class="card">
+        <h2>入場憑證 QR Code</h2>
+        <div id="qrcode"><span style="color:#64748b;">尚未產生預約憑證</span></div>
+        <button id="checkinBtn" class="secondary" type="button">模擬 QR 報到（更新現場為「使用中」）</button>
+        <pre id="ticketJson">{}</pre>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const venues = [
+      { id: "basketball", name: "籃球場", capacity: 40, current: 16, live: "使用中", reservedTeamSlot: "18:00-19:00" },
+      { id: "football", name: "足球場", capacity: 60, current: 0, live: "空閒", reservedTeamSlot: null },
+      { id: "badminton", name: "羽球場", capacity: 24, current: 8, live: "使用中", reservedTeamSlot: null },
+      { id: "tabletennis", name: "桌球室", capacity: 20, current: 6, live: "使用中", reservedTeamSlot: null },
+      { id: "pool", name: "游泳池", capacity: 50, current: 22, live: "使用中", reservedTeamSlot: null },
+      { id: "gym", name: "健身房", capacity: 35, current: 35, live: "已額滿", reservedTeamSlot: null }
+    ];
+
+    const bookings = [
+      { venueId: "basketball", slot: "18:00-19:00", role: "校隊", user: "校隊保留時段", status: "已核准" }
+    ];
+
+    let latestTicket = null;
+    const venueSelect = document.getElementById("venue");
+    const venueList = document.getElementById("venueList");
+    const statusMsg = document.getElementById("statusMsg");
+    const ticketJson = document.getElementById("ticketJson");
+
+    venues.forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = v.id;
+      opt.textContent = v.name;
+      venueSelect.appendChild(opt);
+    });
+
+    function renderVenues() {
+      venueList.innerHTML = venues.map(v => {
+        const slotBookings = bookings.filter(b => b.venueId === v.id);
+        const bookingText = slotBookings.length
+          ? slotBookings.map(b => `${b.slot}（${b.status}）`).join("、")
+          : "無已排程時段";
+        return `
+          <div class="venue-item">
+            <strong>${v.name}</strong>
+            <div><span class="badge">現場：${v.live}</span>${v.current} / ${v.capacity} 人</div>
+            <div style="font-size:0.85rem;color:#475569;margin-top:6px;">預約軸：${bookingText}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function setMsg(text, type = "ok") {
+      statusMsg.textContent = text;
+      statusMsg.className = `msg ${type}`;
+    }
+
+    document.getElementById("releaseBtn").addEventListener("click", () => {
+      const v = venues.find(item => item.id === venueSelect.value);
+      const idx = bookings.findIndex(b => b.venueId === v.id && b.slot === "18:00-19:00" && b.role === "校隊");
+      if (idx >= 0) {
+        bookings.splice(idx, 1);
+        renderVenues();
+        setMsg(`已提前釋出 ${v.name} 的 18:00-19:00 校隊保留時段，現可開放一般預約。`, "warn");
+      } else {
+        setMsg(`${v.name} 目前沒有可釋出的 18:00-19:00 校隊保留時段。`, "warn");
+      }
+    });
+
+    document.getElementById("submitBtn").addEventListener("click", () => {
+      const role = document.getElementById("role").value;
+      const user = document.getElementById("userName").value.trim() || "未命名使用者";
+      const venueId = venueSelect.value;
+      const slot = document.getElementById("slot").value;
+      const venue = venues.find(v => v.id === venueId);
+
+      const conflict = bookings.find(b => b.venueId === venueId && b.slot === slot && b.status !== "已取消");
+      if (conflict && role !== "管理員") {
+        setMsg(`衝突檢查失敗：${venue.name} 在 ${slot} 已有預約（${conflict.role}／${conflict.status}）。`, "err");
+        return;
+      }
+
+      const bookingStatus = role === "校外人士" ? "待審核" : "已核准";
+      const ticket = {
+        ticketId: "SC-" + Date.now().toString().slice(-6),
+        venue: venue.name,
+        venueId,
+        slot,
+        role,
+        user,
+        bookingStatus,
+        checkedIn: false,
+        issuedAt: new Date().toISOString()
+      };
+
+      bookings.push({ venueId, slot, role, user, status: bookingStatus });
+      latestTicket = ticket;
+
+      const qrContainer = document.getElementById("qrcode");
+      qrContainer.innerHTML = "";
+      new QRCode(qrContainer, {
+        text: JSON.stringify(ticket),
+        width: 180,
+        height: 180
+      });
+
+      ticketJson.textContent = JSON.stringify(ticket, null, 2);
+      renderVenues();
+      setMsg(`已建立預約（${bookingStatus}）並產生 QR Code：${ticket.ticketId}`, "ok");
+    });
+
+    document.getElementById("checkinBtn").addEventListener("click", () => {
+      if (!latestTicket) {
+        setMsg("請先建立預約並生成 QR Code。", "warn");
+        return;
+      }
+      const venue = venues.find(v => v.id === latestTicket.venueId);
+      latestTicket.checkedIn = true;
+      latestTicket.checkedInAt = new Date().toISOString();
+      if (venue.current < venue.capacity) venue.current += 1;
+      venue.live = venue.current >= venue.capacity ? "已額滿" : "使用中";
+      ticketJson.textContent = JSON.stringify(latestTicket, null, 2);
+      renderVenues();
+      setMsg(`QR 報到完成：${venue.name} 目前人數 ${venue.current}/${venue.capacity}（現場：${venue.live}）。`, "ok");
+    });
+
+    renderVenues();
+  </script>
+</body>
+</html>
