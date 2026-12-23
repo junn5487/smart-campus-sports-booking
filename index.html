@@ -155,20 +155,6 @@
     }
     .badge.free { background: #dcfce7; color: #166534; }
     .badge.busy { background: #fef3c7; color: #92400e; }
-    .badge.full { background: #fee2e2; color: #991b1b; }
-    .progress {
-      width: 100%;
-      height: 8px;
-      background: #e2e8f0;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: #16a34a;
-      transition: width 0.25s ease, background 0.25s ease;
-    }
     .headcount-editor {
       display: flex;
       align-items: center;
@@ -354,7 +340,7 @@
           </div>
           <div>
             <label for="partySize">預約人數</label>
-            <input id="partySize" type="number" min="1" max="60" value="1" />
+            <input id="partySize" type="number" min="1" max="100" value="1" />
           </div>
         </div>
 
@@ -410,19 +396,19 @@
       users: "sc_users_v1",
       session: "sc_session_v1",
       votes: "sc_votes_v2",
-      venues: "sc_venues_v3",
+      venues: "sc_venues_v4",
       bookings: "sc_bookings_v3"
     };
 
     const todayStr = new Date().toISOString().slice(0, 10);
 
     const defaultVenues = () => ([
-      { id: "basketball", name: "籃球場", capacity: 40, current: 0, live: "空閒" },
-      { id: "football", name: "足球場", capacity: 60, current: 0, live: "空閒" },
-      { id: "badminton", name: "羽球場", capacity: 24, current: 0, live: "空閒" },
-      { id: "tabletennis", name: "桌球室", capacity: 20, current: 0, live: "空閒" },
-      { id: "pool", name: "游泳池", capacity: 50, current: 0, live: "空閒" },
-      { id: "gym", name: "健身房", capacity: 35, current: 0, live: "空閒" }
+      { id: "basketball", name: "籃球場", current: 0, live: "空閒" },
+      { id: "football", name: "足球場", current: 0, live: "空閒" },
+      { id: "badminton", name: "羽球場", current: 0, live: "空閒" },
+      { id: "tabletennis", name: "桌球室", current: 0, live: "空閒" },
+      { id: "pool", name: "游泳池", current: 0, live: "空閒" },
+      { id: "gym", name: "健身房", current: 0, live: "空閒" }
     ]);
 
     const defaultBookings = () => ([
@@ -524,9 +510,7 @@
     function updateVenueHint() {
       const v = venues.find(item => item.id === venueSelect.value);
       if (!v) return;
-      const left = Math.max(0, v.capacity - v.current);
-      venueHint.textContent = `${v.name}上限 ${v.capacity} 人，目前現場 ${v.current} 人（剩餘 ${left} 人）`;
-      partySizeInput.max = v.capacity;
+      venueHint.textContent = `${v.name}目前現場 ${v.current} 人`;
     }
 
     venueSelect.addEventListener("change", updateVenueHint);
@@ -629,8 +613,6 @@
       if (venue.current <= 0) {
         venue.current = 0;
         venue.live = "空閒";
-      } else if (venue.current >= venue.capacity) {
-        venue.live = "已額滿";
       } else {
         venue.live = "使用中";
       }
@@ -693,9 +675,7 @@
       venueList.innerHTML = venues.map(v => {
         const activeBookings = bookings.filter(b => b.venueId === v.id && b.status !== "已取消");
         const reservedHeadcount = activeBookings.reduce((sum, b) => sum + (b.partySize || 1), 0);
-        const pct = Math.min(100, Math.round((v.current / v.capacity) * 100));
-        const badgeClass = v.live === "已額滿" ? "full" : (v.live === "使用中" ? "busy" : "free");
-        const barColor = v.live === "已額滿" ? "#dc2626" : (v.live === "使用中" ? "#d97706" : "#16a34a");
+        const badgeClass = v.live === "使用中" ? "busy" : "free";
         const bookingText = activeBookings.length
           ? activeBookings.map(b => `${b.date ? b.date.slice(5) + " " : ""}${b.slot}（${b.partySize}人）`).join("、")
           : "無已排程時段";
@@ -715,10 +695,7 @@
               <strong>${v.name}</strong>
               <span class="badge ${badgeClass}">${v.live}</span>
             </div>
-            <div style="font-size:0.9rem;">現場人數：<strong>${v.current}</strong> / ${v.capacity} 人（${pct}%）</div>
-            <div class="progress">
-              <div class="progress-fill" style="width:${pct}%;background:${barColor};"></div>
-            </div>
+            <div style="font-size:0.95rem;">目前人數：<strong>${v.current}</strong> 人</div>
             <div class="headcount-editor">
               <button type="button" class="${btnClass}" onclick="toggleHeadcount('${v.id}')">${btnText}</button>
             </div>
@@ -753,19 +730,15 @@
         saveAll();
         renderVenues();
         updateVenueHint();
-        showToast(`${v.name} 現場人數 -1（目前 ${v.current}/${v.capacity}）`, "warn");
+        showToast(`${v.name} 現場人數 -1（目前 ${v.current} 人）`, "warn");
       } else {
-        if (v.current >= v.capacity) {
-          showToast(`${v.name} 目前已額滿（${v.capacity}/${v.capacity}）`, "err");
-          return;
-        }
-        v.current = Math.min(v.capacity, v.current + 1);
+        v.current += 1;
         userVotes[currentUser.studentId][venueId] = true;
         syncLiveStatus(v);
         saveAll();
         renderVenues();
         updateVenueHint();
-        showToast(`${v.name} 現場人數 +1（目前 ${v.current}/${v.capacity}）`, "ok");
+        showToast(`${v.name} 現場人數 +1（目前 ${v.current} 人）`, "ok");
       }
     };
 
@@ -888,11 +861,6 @@
       const partySize = Math.max(1, Number.parseInt(partySizeInput.value, 10) || 1);
       const venue = venues.find(v => v.id === venueId);
 
-      if (partySize > venue.capacity) {
-        setMsg(`${venue.name} 上限為 ${venue.capacity} 人，預約人數不可超過上限。`, "err");
-        return;
-      }
-
       const conflict = bookings.find(b =>
         b.venueId === venueId &&
         (b.date || todayStr) === date &&
@@ -944,14 +912,14 @@
       const venue = venues.find(v => v.id === latestTicket.venueId);
       latestTicket.checkedIn = true;
       latestTicket.checkedInAt = new Date().toISOString();
-      venue.current = Math.min(venue.capacity, venue.current + (latestTicket.partySize || 1));
+      venue.current += (latestTicket.partySize || 1);
       syncLiveStatus(venue);
       saveAll();
       ticketJson.textContent = JSON.stringify(latestTicket, null, 2);
       renderVenues();
       renderBookingTable();
       updateVenueHint();
-      setMsg(`QR 報到完成：${venue.name} 目前人數 ${venue.current}/${venue.capacity}（${venue.live}）。`, "ok");
+      setMsg(`QR 報到完成：${venue.name} 目前人數 ${venue.current} 人（${venue.live}）。`, "ok");
     });
 
     document.getElementById("cancelCurrentBtn").addEventListener("click", () => {
