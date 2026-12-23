@@ -58,7 +58,12 @@
       margin-top: 12px;
     }
     button:hover { background: var(--primary-dark); }
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
     button.secondary { background: #334155; }
+    button.secondary:hover { background: #1e293b; }
     button.danger {
       background: var(--danger);
       padding: 6px 10px;
@@ -67,6 +72,35 @@
       font-size: 0.84rem;
     }
     button.danger:hover { background: #991b1b; }
+    .auth-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .auth-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .auth-tabs button {
+      margin-top: 0;
+      width: auto;
+      padding: 8px 16px;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .auth-tabs button.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .auth-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
     .venue-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
     .venue-item {
       border: 1px solid var(--border);
@@ -92,16 +126,15 @@
       gap: 6px;
       margin-top: 4px;
     }
-    .headcount-editor input {
-      width: 72px;
-      padding: 5px 8px;
-      font-size: 0.86rem;
-    }
     .headcount-editor button {
-      width: auto;
+      flex: 1;
       margin-top: 0;
-      padding: 5px 9px;
-      font-size: 0.82rem;
+      padding: 7px 10px;
+      font-size: 0.88rem;
+    }
+    .vote-note {
+      font-size: 0.78rem;
+      color: var(--muted);
     }
     .msg { margin-top: 10px; font-size: 0.92rem; font-weight: 600; }
     .msg.ok { color: var(--ok); }
@@ -133,6 +166,7 @@
     th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; }
     th { background: #f8fafc; }
     .status-cancelled { color: #64748b; text-decoration: line-through; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -146,8 +180,61 @@
   </header>
 
   <main class="container">
+    <!-- 登入與註冊區塊 -->
+    <section class="card" id="authSection">
+      <h2>學生帳號登入系統</h2>
+
+      <div id="loggedOutView">
+        <div class="auth-tabs">
+          <button type="button" id="tabLogin" class="active">登入</button>
+          <button type="button" id="tabRegister">創建帳號（首次登入）</button>
+        </div>
+
+        <form id="loginForm" class="auth-form-grid">
+          <div>
+            <label for="loginStudentId">學號</label>
+            <input id="loginStudentId" type="text" placeholder="例如：B11200001" required />
+          </div>
+          <div>
+            <label for="loginPassword">密碼</label>
+            <input id="loginPassword" type="password" placeholder="請輸入密碼" required />
+          </div>
+          <div>
+            <button type="submit" style="margin-top:0;">登入系統</button>
+          </div>
+        </form>
+
+        <form id="registerForm" class="auth-form-grid hidden">
+          <div>
+            <label for="regStudentId">學號</label>
+            <input id="regStudentId" type="text" placeholder="例如：B11200001" required />
+          </div>
+          <div>
+            <label for="regName">姓名</label>
+            <input id="regName" type="text" placeholder="例如：程敬文" required />
+          </div>
+          <div>
+            <label for="regPassword">設定密碼</label>
+            <input id="regPassword" type="password" placeholder="至少 4 碼" minlength="4" required />
+          </div>
+          <div>
+            <button type="submit" style="margin-top:0;">創建帳號並登入</button>
+          </div>
+        </form>
+        <div id="authMsg" class="msg"></div>
+      </div>
+
+      <div id="loggedInView" class="auth-bar hidden">
+        <div>
+          目前登入：<strong id="currentUserLabel"></strong>
+          <span class="badge" id="currentUserIdBadge"></span>
+        </div>
+        <button type="button" id="logoutBtn" class="secondary" style="width:auto;margin-top:0;padding:8px 16px;">登出</button>
+      </div>
+    </section>
+
     <section class="card">
-      <h2>場館現場使用狀態</h2>
+      <h2>場館現場使用狀態（每個帳號每場館限按一次 +1 / -1）</h2>
       <div class="venue-list" id="venueList"></div>
     </section>
 
@@ -163,7 +250,7 @@
         </select>
 
         <label for="userName">預約人姓名／學號</label>
-        <input id="userName" type="text" value="程敬文 (B11200001)" />
+        <input id="userName" type="text" placeholder="請先登入帳號" readonly />
 
         <label for="venue">場館</label>
         <select id="venue"></select>
@@ -211,6 +298,12 @@
   </main>
 
   <script>
+    const STORAGE_KEYS = {
+      users: "sc_users_v1",
+      session: "sc_session_v1",
+      votes: "sc_votes_v1"
+    };
+
     const venues = [
       { id: "basketball", name: "籃球場", capacity: 40, current: 16, live: "使用中" },
       { id: "football", name: "足球場", capacity: 60, current: 0, live: "空閒" },
@@ -234,15 +327,31 @@
       }
     ];
 
+    let users = JSON.parse(localStorage.getItem(STORAGE_KEYS.users) || "{}");
+    let currentUser = JSON.parse(localStorage.getItem(STORAGE_KEYS.session) || "null");
+    // userVotes結構: { [studentId]: { [venueId]: "+1" | "-1" } }
+    let userVotes = JSON.parse(localStorage.getItem(STORAGE_KEYS.votes) || "{}");
     let latestTicket = null;
+
     const venueSelect = document.getElementById("venue");
     const slotSelect = document.getElementById("slot");
     const partySizeInput = document.getElementById("partySize");
+    const userNameInput = document.getElementById("userName");
     const venueList = document.getElementById("venueList");
     const bookingTableBody = document.getElementById("bookingTableBody");
     const statusMsg = document.getElementById("statusMsg");
+    const authMsg = document.getElementById("authMsg");
     const ticketJson = document.getElementById("ticketJson");
     const qrContainer = document.getElementById("qrcode");
+
+    const tabLogin = document.getElementById("tabLogin");
+    const tabRegister = document.getElementById("tabRegister");
+    const loginForm = document.getElementById("loginForm");
+    const registerForm = document.getElementById("registerForm");
+    const loggedOutView = document.getElementById("loggedOutView");
+    const loggedInView = document.getElementById("loggedInView");
+    const currentUserLabel = document.getElementById("currentUserLabel");
+    const currentUserIdBadge = document.getElementById("currentUserIdBadge");
 
     venues.forEach(v => {
       const opt = document.createElement("option");
@@ -261,6 +370,100 @@
       slotSelect.appendChild(opt);
     }
 
+    function saveAuthData() {
+      localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users));
+      localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
+      localStorage.setItem(STORAGE_KEYS.votes, JSON.stringify(userVotes));
+    }
+
+    function setAuthMsg(text, type = "ok") {
+      authMsg.textContent = text;
+      authMsg.className = `msg ${type}`;
+    }
+
+    function setMsg(text, type = "ok") {
+      statusMsg.textContent = text;
+      statusMsg.className = `msg ${type}`;
+    }
+
+    function updateAuthUI() {
+      if (currentUser) {
+        loggedOutView.classList.add("hidden");
+        loggedInView.classList.remove("hidden");
+        currentUserLabel.textContent = currentUser.name;
+        currentUserIdBadge.textContent = currentUser.studentId;
+        userNameInput.value = `${currentUser.name} (${currentUser.studentId})`;
+      } else {
+        loggedOutView.classList.remove("hidden");
+        loggedInView.classList.add("hidden");
+        userNameInput.value = "";
+      }
+      renderVenues();
+    }
+
+    tabLogin.addEventListener("click", () => {
+      tabLogin.classList.add("active");
+      tabRegister.classList.remove("active");
+      loginForm.classList.remove("hidden");
+      registerForm.classList.add("hidden");
+      setAuthMsg("", "ok");
+    });
+
+    tabRegister.addEventListener("click", () => {
+      tabRegister.classList.add("active");
+      tabLogin.classList.remove("active");
+      registerForm.classList.remove("hidden");
+      loginForm.classList.add("hidden");
+      setAuthMsg("", "ok");
+    });
+
+    registerForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const studentId = document.getElementById("regStudentId").value.trim().toUpperCase();
+      const name = document.getElementById("regName").value.trim();
+      const password = document.getElementById("regPassword").value;
+
+      if (users[studentId]) {
+        setAuthMsg(`學號 ${studentId} 已經註冊過，請切換到「登入」分頁。`, "err");
+        return;
+      }
+      users[studentId] = { studentId, name, password };
+      currentUser = { studentId, name };
+      saveAuthData();
+      registerForm.reset();
+      updateAuthUI();
+      setMsg(`帳號建立成功，歡迎 ${name}（${studentId}）！`, "ok");
+    });
+
+    loginForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const studentId = document.getElementById("loginStudentId").value.trim().toUpperCase();
+      const password = document.getElementById("loginPassword").value;
+
+      const user = users[studentId];
+      if (!user) {
+        setAuthMsg(`查無學號 ${studentId}，首次登入請點上方「創建帳號（首次登入）」。`, "warn");
+        return;
+      }
+      if (user.password !== password) {
+        setAuthMsg("密碼錯誤，請重新輸入。", "err");
+        return;
+      }
+      currentUser = { studentId: user.studentId, name: user.name };
+      saveAuthData();
+      loginForm.reset();
+      updateAuthUI();
+      setMsg(`登入成功，歡迎回來 ${user.name}！`, "ok");
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      currentUser = null;
+      saveAuthData();
+      updateAuthUI();
+      setAuthMsg("已登出。", "ok");
+      setMsg("請先登入帳號後再進行預約或回報人數。", "warn");
+    });
+
     function syncLiveStatus(venue) {
       if (venue.current <= 0) {
         venue.current = 0;
@@ -270,11 +473,6 @@
       } else {
         venue.live = "使用中";
       }
-    }
-
-    function setMsg(text, type = "ok") {
-      statusMsg.textContent = text;
-      statusMsg.className = `msg ${type}`;
     }
 
     function renderQRCode(ticket) {
@@ -313,16 +511,24 @@
         const bookingText = activeBookings.length
           ? activeBookings.map(b => `${b.slot}（${b.status}、${b.partySize}人）`).join("、")
           : "無已排程時段";
+
+        const votedAction = currentUser && userVotes[currentUser.studentId]
+          ? userVotes[currentUser.studentId][v.id]
+          : null;
+        const disabledAttr = votedAction ? "disabled" : "";
+        const voteStatusText = !currentUser
+          ? "登入後可按 +1 / -1（每帳號每場館限一次）"
+          : (votedAction ? `此帳號已回報：${votedAction}` : "此帳號尚未回報");
+
         return `
           <div class="venue-item">
             <strong>${v.name}</strong>
             <div><span class="badge">現場：${v.live}</span>${v.current} / ${v.capacity} 人</div>
             <div class="headcount-editor">
-              <button type="button" class="secondary" onclick="adjustHeadcount('${v.id}', -1)">-</button>
-              <input id="hc-${v.id}" type="number" min="0" max="${v.capacity}" value="${v.current}" />
-              <button type="button" class="secondary" onclick="adjustHeadcount('${v.id}', 1)">+</button>
-              <button type="button" onclick="applyHeadcount('${v.id}')">套用</button>
+              <button type="button" class="secondary" ${disabledAttr} onclick="adjustHeadcount('${v.id}', -1)">-1 人</button>
+              <button type="button" ${disabledAttr} onclick="adjustHeadcount('${v.id}', 1)">+1 人</button>
             </div>
+            <div class="vote-note">${voteStatusText}</div>
             <div style="font-size:0.85rem;color:#334155;">預約人數：<strong>${reservedHeadcount}</strong> 人</div>
             <div style="font-size:0.84rem;color:#475569;">預約軸：${bookingText}</div>
           </div>
@@ -331,32 +537,29 @@
     }
 
     window.adjustHeadcount = function(venueId, delta) {
-      const v = venues.find(item => item.id === venueId);
-      if (!v) return;
-      v.current = Math.min(v.capacity, Math.max(0, v.current + delta));
-      syncLiveStatus(v);
-      renderVenues();
-      setMsg(`已更新 ${v.name} 現場人數為 ${v.current}/${v.capacity}（${v.live}）。`, "ok");
-    };
-
-    window.applyHeadcount = function(venueId) {
-      const v = venues.find(item => item.id === venueId);
-      const input = document.getElementById(`hc-${venueId}`);
-      if (!v || !input) return;
-      const val = Number.parseInt(input.value, 10);
-      if (Number.isNaN(val) || val < 0) {
-        setMsg("請輸入 0 以上的整數人數。", "err");
+      if (!currentUser) {
+        setMsg("請先登入學生帳號，才能按 +1 / -1 回報現場人數。", "warn");
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
-      if (val > v.capacity) {
-        v.current = v.capacity;
-        setMsg(`${v.name} 上限為 ${v.capacity} 人，已調整為 ${v.capacity} 人。`, "warn");
-      } else {
-        v.current = val;
-        setMsg(`已更新 ${v.name} 現場人數為 ${v.current}/${v.capacity}。`, "ok");
+
+      if (!userVotes[currentUser.studentId]) {
+        userVotes[currentUser.studentId] = {};
       }
+      if (userVotes[currentUser.studentId][venueId]) {
+        setMsg(`每個帳號在同一個場館只能按一次（你已按過 ${userVotes[currentUser.studentId][venueId]}）。`, "warn");
+        return;
+      }
+
+      const v = venues.find(item => item.id === venueId);
+      if (!v) return;
+
+      v.current = Math.min(v.capacity, Math.max(0, v.current + delta));
       syncLiveStatus(v);
+      userVotes[currentUser.studentId][venueId] = delta > 0 ? "+1" : "-1";
+      saveAuthData();
       renderVenues();
+      setMsg(`已記錄 ${currentUser.studentId} 對 ${v.name} 回報 ${delta > 0 ? "+1" : "-1"}，目前人數 ${v.current}/${v.capacity}（${v.live}）。`, "ok");
     };
 
     function renderBookingTable() {
@@ -425,8 +628,14 @@
     });
 
     document.getElementById("submitBtn").addEventListener("click", () => {
+      if (!currentUser) {
+        setMsg("請先登入學生帳號後再建立預約。", "warn");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
       const role = document.getElementById("role").value;
-      const user = document.getElementById("userName").value.trim() || "未命名使用者";
+      const user = `${currentUser.name} (${currentUser.studentId})`;
       const venueId = venueSelect.value;
       const slot = slotSelect.value;
       const partySize = Math.max(1, Number.parseInt(partySizeInput.value, 10) || 1);
@@ -490,7 +699,7 @@
       window.cancelBooking(latestTicket.ticketId);
     });
 
-    renderVenues();
+    updateAuthUI();
     renderBookingTable();
   </script>
 </body>
