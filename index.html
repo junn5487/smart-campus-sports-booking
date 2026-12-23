@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>智慧校園運動場館管理與預約系統</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -326,7 +328,7 @@
 
   <main class="container">
     <div class="notice-banner">
-      <strong>同步說明：</strong>本版為前端單機 Demo（資料儲存於各自的瀏覽器 <code>localStorage</code>），支援<strong>同一台裝置多分頁即時同步</strong>；若需跨手機／電腦同步，請串接 Firebase Firestore 或 Supabase。
+      <strong>同步說明：</strong>本版已串接 <strong>Firebase Firestore</strong> 雲端資料庫，支援<strong>不同手機／電腦跨裝置即時同步</strong>人數、預約紀錄與場館狀態。
       內建管理員測試帳號：學號 <code>ADMIN</code>／密碼 <code>admin1234</code>。
     </div>
 
@@ -554,6 +556,34 @@
       workoutLog: "sc_workout_log_v1",
       profile: "sc_profile_v1"
     };
+
+    // Firebase Firestore 初始化與雲端同步
+    const firebaseConfig = {
+      apiKey: "AIzaSyBnB5cqXxTg3T4iq1NHzWQX5_f5mVmkmNw",
+      authDomain: "ntust-sports.firebaseapp.com",
+      databaseURL: "https://ntust-sports-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "ntust-sports",
+      storageBucket: "ntust-sports.firebasestorage.app",
+      messagingSenderId: "797847034200",
+      appId: "1:797847034200:web:2b2ced661e9a0ca5cced2d",
+      measurementId: "G-J5ZN55HFY7"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const stateRef = db.collection("campus_sports").doc("shared_state");
+
+    function syncToCloud() {
+      stateRef.set({
+        users,
+        userVotes,
+        venues,
+        bookings,
+        workoutLog,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).catch(err => console.error("雲端同步失敗:", err));
+    }
+
     const VOTE_TTL_MS = 2 * 60 * 60 * 1000;
     const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -641,6 +671,18 @@
     let selectedSlot = timeSlots[0];
     let currentFilter = "all";
     let toastTimer = null;
+
+    // 監聽雲端 Firestore 變化（跨裝置即時同步）
+    stateRef.onSnapshot(doc => {
+      if (!doc.exists) return;
+      const data = doc.data();
+      if (data.users) users = data.users;
+      if (data.userVotes) userVotes = data.userVotes;
+      if (data.venues) venues = data.venues;
+      if (data.bookings) bookings = data.bookings;
+      if (data.workoutLog) workoutLog = data.workoutLog;
+      renderAll();
+    });
 
     // 同一裝置多分頁即時同步 localStorage 變更
     window.addEventListener("storage", e => {
@@ -839,6 +881,7 @@
       localStorage.setItem(STORAGE_KEYS.links, JSON.stringify(links));
       localStorage.setItem(STORAGE_KEYS.workoutLog, JSON.stringify(workoutLog));
       localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(bodyProfile));
+      syncToCloud();
     }
 
     function showToast(text, type = "ok") {
