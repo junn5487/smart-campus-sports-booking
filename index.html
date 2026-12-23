@@ -31,7 +31,17 @@
       color: #fff;
       padding: 20px 24px;
     }
-    header .meta { color: #cbd5e1; font-size: 0.92rem; margin-top: 6px; }
+    .header-top {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.45rem; }
+    header .meta { color: #cbd5e1; font-size: 0.9rem; margin-top: 6px; }
     .container { max-width: 1120px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
     .card {
@@ -39,6 +49,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     h2 { margin: 0 0 12px; font-size: 1.15rem; }
     label { display: block; font-size: 0.9rem; font-weight: 600; margin: 10px 0 4px; }
@@ -56,14 +67,24 @@
       font-weight: 600;
       cursor: pointer;
       margin-top: 12px;
+      transition: background 0.15s ease, transform 0.05s ease;
     }
     button:hover { background: var(--primary-dark); }
-    button:disabled {
-      background: #94a3b8;
-      cursor: not-allowed;
-    }
+    button:active { transform: scale(0.99); }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
     button.secondary { background: #334155; }
     button.secondary:hover { background: #1e293b; }
+    button.outline {
+      background: #fff;
+      color: #0f172a;
+      border: 1px solid var(--border);
+    }
+    button.outline:hover { background: #f1f5f9; }
+    button.outline.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
     button.danger {
       background: var(--danger);
       padding: 6px 10px;
@@ -72,6 +93,12 @@
       font-size: 0.84rem;
     }
     button.danger:hover { background: #991b1b; }
+    button.sm {
+      width: auto;
+      margin-top: 0;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+    }
     .auth-bar {
       display: flex;
       flex-wrap: wrap;
@@ -79,21 +106,17 @@
       align-items: center;
       gap: 12px;
     }
-    .auth-tabs {
+    .auth-tabs, .filter-tabs {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       margin-bottom: 12px;
     }
-    .auth-tabs button {
+    .auth-tabs button, .filter-tabs button {
       margin-top: 0;
       width: auto;
-      padding: 8px 16px;
-      background: #e2e8f0;
-      color: #0f172a;
-    }
-    .auth-tabs button.active {
-      background: var(--primary);
-      color: #fff;
+      padding: 7px 14px;
+      font-size: 0.88rem;
     }
     .auth-form-grid {
       display: grid;
@@ -101,30 +124,56 @@
       gap: 12px;
       align-items: end;
     }
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
     .venue-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
     .venue-item {
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px;
+      padding: 14px;
       background: #f8fafc;
       display: grid;
-      gap: 6px;
+      gap: 7px;
+    }
+    .venue-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
     .badge {
       display: inline-block;
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 999px;
       font-size: 0.78rem;
       font-weight: 700;
-      margin-right: 6px;
       background: #e2e8f0;
       color: #0f172a;
+    }
+    .badge.free { background: #dcfce7; color: #166534; }
+    .badge.busy { background: #fef3c7; color: #92400e; }
+    .badge.full { background: #fee2e2; color: #991b1b; }
+    .progress {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #16a34a;
+      transition: width 0.25s ease, background 0.25s ease;
     }
     .headcount-editor {
       display: flex;
       align-items: center;
       gap: 6px;
-      margin-top: 4px;
+      margin-top: 2px;
     }
     .headcount-editor button {
       width: 100%;
@@ -132,8 +181,8 @@
       padding: 8px 10px;
       font-size: 0.9rem;
     }
-    .vote-note {
-      font-size: 0.78rem;
+    .vote-note, .hint {
+      font-size: 0.8rem;
       color: var(--muted);
     }
     .msg { margin-top: 10px; font-size: 0.92rem; font-weight: 600; }
@@ -154,28 +203,62 @@
     }
     #qrcode img, #qrcode canvas { max-width: 180px; height: auto; }
     .qr-text { font-size: 0.8rem; color: var(--muted); word-break: break-all; text-align: center; }
+    .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+    .btn-row button { margin-top: 0; flex: 1; }
     pre {
       background: #0f172a;
       color: #e2e8f0;
       padding: 12px;
       border-radius: 8px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       overflow-x: auto;
+      max-height: 200px;
     }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; }
+    th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; white-space: nowrap; }
     th { background: #f8fafc; }
+    .actions-cell { display: flex; gap: 6px; align-items: center; }
     .status-cancelled { color: #64748b; text-decoration: line-through; }
     .hidden { display: none !important; }
+    #toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 9999;
+      padding: 12px 18px;
+      border-radius: 10px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.92rem;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: 340px;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.ok { background: var(--ok); }
+    #toast.warn { background: var(--warn); }
+    #toast.err { background: var(--danger); }
   </style>
 </head>
 <body>
+  <div id="toast"></div>
+
   <header>
-    <h1>智慧校園運動場館管理與預約系統</h1>
-    <div class="meta">
-      系所／班級：機械二甲、丙｜組員：程敬文、楊芮銨、江翊睿｜
-      Git URL: <code>https://github.com/&lt;org-or-user&gt;/smart-campus-sports-booking</code>｜
-      Demo URL: <code>https://&lt;your-demo-domain&gt;/</code>
+    <div class="header-top">
+      <div>
+        <h1>智慧校園運動場館管理與預約系統</h1>
+        <div class="meta">
+          系所／班級：機械二甲、丙｜組員：程敬文、楊芮銨、江翊睿｜
+          Git URL: <code>https://github.com/&lt;org-or-user&gt;/smart-campus-sports-booking</code>｜
+          Demo URL: <code>https://&lt;your-demo-domain&gt;/</code>
+        </div>
+      </div>
+      <button type="button" id="resetDemoBtn" class="outline sm" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.25);">
+        重設示範資料
+      </button>
     </div>
   </header>
 
@@ -186,8 +269,8 @@
 
       <div id="loggedOutView">
         <div class="auth-tabs">
-          <button type="button" id="tabLogin" class="active">登入</button>
-          <button type="button" id="tabRegister">創建帳號（首次登入）</button>
+          <button type="button" id="tabLogin" class="outline active">登入</button>
+          <button type="button" id="tabRegister" class="outline">創建帳號（首次登入）</button>
         </div>
 
         <form id="loginForm" class="auth-form-grid">
@@ -229,7 +312,7 @@
           目前登入：<strong id="currentUserLabel"></strong>
           <span class="badge" id="currentUserIdBadge"></span>
         </div>
-        <button type="button" id="logoutBtn" class="secondary" style="width:auto;margin-top:0;padding:8px 16px;">登出</button>
+        <button type="button" id="logoutBtn" class="secondary sm">登出</button>
       </div>
     </section>
 
@@ -252,14 +335,28 @@
         <label for="userName">預約人姓名／學號</label>
         <input id="userName" type="text" placeholder="請先登入帳號" readonly />
 
-        <label for="venue">場館</label>
-        <select id="venue"></select>
+        <div class="form-row-2">
+          <div>
+            <label for="venue">場館</label>
+            <select id="venue"></select>
+          </div>
+          <div>
+            <label for="bookDate">預約日期</label>
+            <input id="bookDate" type="date" />
+          </div>
+        </div>
+        <div id="venueHint" class="hint" style="margin-top:4px;"></div>
 
-        <label for="slot">時段（07:00~22:00，每 1 小時一區間）</label>
-        <select id="slot"></select>
-
-        <label for="partySize">預約人數</label>
-        <input id="partySize" type="number" min="1" max="60" value="1" />
+        <div class="form-row-2">
+          <div>
+            <label for="slot">時段（07:00~22:00）</label>
+            <select id="slot"></select>
+          </div>
+          <div>
+            <label for="partySize">預約人數</label>
+            <input id="partySize" type="number" min="1" max="60" value="1" />
+          </div>
+        </div>
 
         <button id="submitBtn">送出預約並生成 QR Code</button>
         <button id="releaseBtn" class="secondary" type="button">模擬校隊提前釋出 18:00-19:00 保留時段</button>
@@ -269,24 +366,35 @@
       <section class="card">
         <h2>入場憑證 QR Code</h2>
         <div id="qrcode"><span style="color:#64748b;">尚未產生預約憑證</span></div>
-        <button id="checkinBtn" class="secondary" type="button">模擬 QR 報到（依預約人數更新現場）</button>
+        <div class="btn-row">
+          <button id="checkinBtn" class="secondary" type="button">模擬 QR 報到</button>
+          <button id="downloadQrBtn" class="outline" type="button">下載憑證圖片</button>
+        </div>
         <button id="cancelCurrentBtn" class="danger" style="width:100%; margin-top:8px; padding:10px 12px;" type="button">取消目前這筆預約</button>
         <pre id="ticketJson">{}</pre>
       </section>
     </div>
 
     <section class="card">
-      <h2>預約紀錄與取消管理</h2>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+        <h2 style="margin:0;">預約紀錄與取消管理</h2>
+        <div class="filter-tabs" style="margin:0;">
+          <button type="button" class="outline active" data-filter="all">全部</button>
+          <button type="button" class="outline" data-filter="mine">只看我的</button>
+          <button type="button" class="outline" data-filter="active">隱藏已取消</button>
+        </div>
+      </div>
       <div style="overflow-x:auto;">
         <table>
           <thead>
             <tr>
               <th>單號</th>
               <th>場館</th>
+              <th>日期</th>
               <th>時段</th>
               <th>預約人</th>
               <th>角色</th>
-              <th>預約人數</th>
+              <th>人數</th>
               <th>狀態</th>
               <th>操作</th>
             </tr>
@@ -301,40 +409,50 @@
     const STORAGE_KEYS = {
       users: "sc_users_v1",
       session: "sc_session_v1",
-      votes: "sc_votes_v2"
+      votes: "sc_votes_v2",
+      venues: "sc_venues_v3",
+      bookings: "sc_bookings_v3"
     };
 
-    // 全部場館人數從 0 開始
-    const venues = [
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    const defaultVenues = () => ([
       { id: "basketball", name: "籃球場", capacity: 40, current: 0, live: "空閒" },
       { id: "football", name: "足球場", capacity: 60, current: 0, live: "空閒" },
       { id: "badminton", name: "羽球場", capacity: 24, current: 0, live: "空閒" },
       { id: "tabletennis", name: "桌球室", capacity: 20, current: 0, live: "空閒" },
       { id: "pool", name: "游泳池", capacity: 50, current: 0, live: "空閒" },
       { id: "gym", name: "健身房", capacity: 35, current: 0, live: "空閒" }
-    ];
+    ]);
 
-    const bookings = [
+    const defaultBookings = () => ([
       {
         ticketId: "SC-TEAM01",
         venueId: "basketball",
         venue: "籃球場",
+        date: todayStr,
         slot: "18:00-19:00",
         role: "校隊",
         user: "校隊保留時段",
+        studentId: "TEAM",
         partySize: 10,
         status: "已核准",
         checkedIn: false
       }
-    ];
+    ]);
 
     let users = JSON.parse(localStorage.getItem(STORAGE_KEYS.users) || "{}");
     let currentUser = JSON.parse(localStorage.getItem(STORAGE_KEYS.session) || "null");
-    // userVotes 結構: { [studentId]: { [venueId]: true } }
     let userVotes = JSON.parse(localStorage.getItem(STORAGE_KEYS.votes) || "{}");
+    let venues = JSON.parse(localStorage.getItem(STORAGE_KEYS.venues) || "null") || defaultVenues();
+    let bookings = JSON.parse(localStorage.getItem(STORAGE_KEYS.bookings) || "null") || defaultBookings();
     let latestTicket = null;
+    let currentFilter = "all";
+    let toastTimer = null;
 
     const venueSelect = document.getElementById("venue");
+    const bookDateInput = document.getElementById("bookDate");
+    const venueHint = document.getElementById("venueHint");
     const slotSelect = document.getElementById("slot");
     const partySizeInput = document.getElementById("partySize");
     const userNameInput = document.getElementById("userName");
@@ -344,6 +462,7 @@
     const authMsg = document.getElementById("authMsg");
     const ticketJson = document.getElementById("ticketJson");
     const qrContainer = document.getElementById("qrcode");
+    const toastEl = document.getElementById("toast");
 
     const tabLogin = document.getElementById("tabLogin");
     const tabRegister = document.getElementById("tabRegister");
@@ -353,6 +472,9 @@
     const loggedInView = document.getElementById("loggedInView");
     const currentUserLabel = document.getElementById("currentUserLabel");
     const currentUserIdBadge = document.getElementById("currentUserIdBadge");
+
+    bookDateInput.value = todayStr;
+    bookDateInput.min = todayStr;
 
     venues.forEach(v => {
       const opt = document.createElement("option");
@@ -371,10 +493,21 @@
       slotSelect.appendChild(opt);
     }
 
-    function saveAuthData() {
+    function saveAll() {
       localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users));
       localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
       localStorage.setItem(STORAGE_KEYS.votes, JSON.stringify(userVotes));
+      localStorage.setItem(STORAGE_KEYS.venues, JSON.stringify(venues));
+      localStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(bookings));
+    }
+
+    function showToast(text, type = "ok") {
+      toastEl.textContent = text;
+      toastEl.className = `show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.className = "";
+      }, 2800);
     }
 
     function setAuthMsg(text, type = "ok") {
@@ -385,7 +518,33 @@
     function setMsg(text, type = "ok") {
       statusMsg.textContent = text;
       statusMsg.className = `msg ${type}`;
+      if (text) showToast(text, type);
     }
+
+    function updateVenueHint() {
+      const v = venues.find(item => item.id === venueSelect.value);
+      if (!v) return;
+      const left = Math.max(0, v.capacity - v.current);
+      venueHint.textContent = `${v.name}上限 ${v.capacity} 人，目前現場 ${v.current} 人（剩餘 ${left} 人）`;
+      partySizeInput.max = v.capacity;
+    }
+
+    venueSelect.addEventListener("change", updateVenueHint);
+
+    document.getElementById("resetDemoBtn").addEventListener("click", () => {
+      if (!confirm("確定要重設所有場館人數、預約紀錄與 +1 狀態嗎？（已建立的學生帳號會保留）")) return;
+      venues = defaultVenues();
+      bookings = defaultBookings();
+      userVotes = {};
+      latestTicket = null;
+      saveAll();
+      qrContainer.innerHTML = `<span style="color:#64748b;">尚未產生預約憑證</span>`;
+      ticketJson.textContent = "{}";
+      renderVenues();
+      renderBookingTable();
+      updateVenueHint();
+      showToast("已重設示範資料。", "ok");
+    });
 
     function updateAuthUI() {
       if (currentUser) {
@@ -400,6 +559,7 @@
         userNameInput.value = "";
       }
       renderVenues();
+      renderBookingTable();
     }
 
     tabLogin.addEventListener("click", () => {
@@ -430,7 +590,7 @@
       }
       users[studentId] = { studentId, name, password };
       currentUser = { studentId, name };
-      saveAuthData();
+      saveAll();
       registerForm.reset();
       updateAuthUI();
       setMsg(`帳號建立成功，歡迎 ${name}（${studentId}）！`, "ok");
@@ -451,7 +611,7 @@
         return;
       }
       currentUser = { studentId: user.studentId, name: user.name };
-      saveAuthData();
+      saveAll();
       loginForm.reset();
       updateAuthUI();
       setMsg(`登入成功，歡迎回來 ${user.name}！`, "ok");
@@ -459,10 +619,10 @@
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
       currentUser = null;
-      saveAuthData();
+      saveAll();
       updateAuthUI();
       setAuthMsg("已登出。", "ok");
-      setMsg("請先登入帳號後再進行預約或回報人數。", "warn");
+      showToast("已登出帳號。", "warn");
     });
 
     function syncLiveStatus(venue) {
@@ -478,7 +638,7 @@
 
     function renderQRCode(ticket) {
       qrContainer.innerHTML = "";
-      const qrPayload = `${ticket.ticketId}|${ticket.venueId}|${ticket.slot}|p${ticket.partySize}`;
+      const qrPayload = `${ticket.ticketId}|${ticket.venueId}|${ticket.date || todayStr}|${ticket.slot}|p${ticket.partySize}`;
       let rendered = false;
       if (typeof QRCode !== "undefined") {
         try {
@@ -496,6 +656,7 @@
       if (!rendered) {
         const img = document.createElement("img");
         img.alt = "QR Code 入場憑證";
+        img.crossOrigin = "anonymous";
         img.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrPayload)}`;
         qrContainer.appendChild(img);
       }
@@ -505,12 +666,38 @@
       qrContainer.appendChild(label);
     }
 
+    document.getElementById("downloadQrBtn").addEventListener("click", () => {
+      if (!latestTicket || latestTicket.status === "已取消") {
+        showToast("目前沒有可下載的有效 QR 憑證。", "warn");
+        return;
+      }
+      const canvas = qrContainer.querySelector("canvas");
+      const img = qrContainer.querySelector("img");
+      const link = document.createElement("a");
+      link.download = `${latestTicket.ticketId}.png`;
+      if (canvas) {
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        showToast("已下載 QR 憑證圖片。", "ok");
+      } else if (img && img.src) {
+        link.href = img.src;
+        link.target = "_blank";
+        link.click();
+        showToast("已開啟 QR 憑證圖片。", "ok");
+      } else {
+        showToast("找不到 QR 圖片可下載。", "err");
+      }
+    });
+
     function renderVenues() {
       venueList.innerHTML = venues.map(v => {
         const activeBookings = bookings.filter(b => b.venueId === v.id && b.status !== "已取消");
         const reservedHeadcount = activeBookings.reduce((sum, b) => sum + (b.partySize || 1), 0);
+        const pct = Math.min(100, Math.round((v.current / v.capacity) * 100));
+        const badgeClass = v.live === "已額滿" ? "full" : (v.live === "使用中" ? "busy" : "free");
+        const barColor = v.live === "已額滿" ? "#dc2626" : (v.live === "使用中" ? "#d97706" : "#16a34a");
         const bookingText = activeBookings.length
-          ? activeBookings.map(b => `${b.slot}（${b.status}、${b.partySize}人）`).join("、")
+          ? activeBookings.map(b => `${b.date ? b.date.slice(5) + " " : ""}${b.slot}（${b.partySize}人）`).join("、")
           : "無已排程時段";
 
         const isCheckedInByMe = Boolean(
@@ -524,14 +711,20 @@
 
         return `
           <div class="venue-item">
-            <strong>${v.name}</strong>
-            <div><span class="badge">現場：${v.live}</span>${v.current} / ${v.capacity} 人</div>
+            <div class="venue-header">
+              <strong>${v.name}</strong>
+              <span class="badge ${badgeClass}">${v.live}</span>
+            </div>
+            <div style="font-size:0.9rem;">現場人數：<strong>${v.current}</strong> / ${v.capacity} 人（${pct}%）</div>
+            <div class="progress">
+              <div class="progress-fill" style="width:${pct}%;background:${barColor};"></div>
+            </div>
             <div class="headcount-editor">
               <button type="button" class="${btnClass}" onclick="toggleHeadcount('${v.id}')">${btnText}</button>
             </div>
             <div class="vote-note">${voteStatusText}</div>
-            <div style="font-size:0.85rem;color:#334155;">預約人數：<strong>${reservedHeadcount}</strong> 人</div>
-            <div style="font-size:0.84rem;color:#475569;">預約軸：${bookingText}</div>
+            <div style="font-size:0.84rem;color:#334155;">預約人數：<strong>${reservedHeadcount}</strong> 人</div>
+            <div style="font-size:0.8rem;color:#475569;">預約軸：${bookingText}</div>
           </div>
         `;
       }).join("");
@@ -554,48 +747,81 @@
       const alreadyAdded = Boolean(userVotes[currentUser.studentId][venueId]);
 
       if (alreadyAdded) {
-        // 再按一次：變 -1
         v.current = Math.max(0, v.current - 1);
         delete userVotes[currentUser.studentId][venueId];
         syncLiveStatus(v);
-        saveAuthData();
+        saveAll();
         renderVenues();
-        setMsg(`${currentUser.studentId} 已將 ${v.name} 人數 -1，目前人數 ${v.current}/${v.capacity}（${v.live}）。`, "warn");
+        updateVenueHint();
+        showToast(`${v.name} 現場人數 -1（目前 ${v.current}/${v.capacity}）`, "warn");
       } else {
-        // 第一次按：+1
         if (v.current >= v.capacity) {
-          setMsg(`${v.name} 目前已額滿（${v.capacity}/${v.capacity}）。`, "err");
+          showToast(`${v.name} 目前已額滿（${v.capacity}/${v.capacity}）`, "err");
           return;
         }
         v.current = Math.min(v.capacity, v.current + 1);
         userVotes[currentUser.studentId][venueId] = true;
         syncLiveStatus(v);
-        saveAuthData();
+        saveAll();
         renderVenues();
-        setMsg(`${currentUser.studentId} 已將 ${v.name} 人數 +1，目前人數 ${v.current}/${v.capacity}（${v.live}）。`, "ok");
+        updateVenueHint();
+        showToast(`${v.name} 現場人數 +1（目前 ${v.current}/${v.capacity}）`, "ok");
       }
     };
 
+    document.querySelectorAll(".filter-tabs button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-tabs button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderBookingTable();
+      });
+    });
+
+    window.viewTicket = function(ticketId) {
+      const target = bookings.find(b => b.ticketId === ticketId);
+      if (!target) return;
+      latestTicket = target;
+      ticketJson.textContent = JSON.stringify(target, null, 2);
+      if (target.status === "已取消") {
+        qrContainer.innerHTML = `<span style="color:#b91c1c;font-weight:600;">憑證 ${ticketId} 已取消並失效</span>`;
+      } else {
+        renderQRCode(target);
+      }
+      qrContainer.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+
     function renderBookingTable() {
-      if (!bookings.length) {
-        bookingTableBody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#64748b;">尚無預約紀錄</td></tr>`;
+      let list = [...bookings];
+      if (currentFilter === "mine") {
+        list = currentUser ? list.filter(b => b.studentId === currentUser.studentId) : [];
+      } else if (currentFilter === "active") {
+        list = list.filter(b => b.status !== "已取消");
+      }
+
+      if (!list.length) {
+        bookingTableBody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#64748b;">目前篩選條件下尚無預約紀錄</td></tr>`;
         return;
       }
-      bookingTableBody.innerHTML = bookings.map(b => {
+      bookingTableBody.innerHTML = list.map(b => {
         const isCancelled = b.status === "已取消";
         return `
           <tr class="${isCancelled ? "status-cancelled" : ""}">
             <td>${b.ticketId}</td>
             <td>${b.venue}</td>
+            <td>${b.date || todayStr}</td>
             <td>${b.slot}</td>
             <td>${b.user}</td>
             <td>${b.role}</td>
             <td>${b.partySize} 人</td>
             <td>${b.status}${b.checkedIn && !isCancelled ? "（已報到）" : ""}</td>
-            <td>
+            <td class="actions-cell">
               ${isCancelled
                 ? `<span style="color:#64748b;font-size:0.84rem;">已釋出</span>`
-                : `<button type="button" class="danger" onclick="cancelBooking('${b.ticketId}')">取消預約</button>`
+                : `
+                  <button type="button" class="outline sm" onclick="viewTicket('${b.ticketId}')">查看 QR</button>
+                  <button type="button" class="danger" onclick="cancelBooking('${b.ticketId}')">取消</button>
+                `
               }
             </td>
           </tr>
@@ -606,6 +832,7 @@
     window.cancelBooking = function(ticketId) {
       const target = bookings.find(b => b.ticketId === ticketId);
       if (!target || target.status === "已取消") return;
+      if (!confirm(`確定要取消預約 ${ticketId}（${target.venue} ${target.date || todayStr} ${target.slot}）嗎？`)) return;
 
       target.status = "已取消";
       if (target.checkedIn) {
@@ -623,21 +850,26 @@
         qrContainer.innerHTML = `<span style="color:#b91c1c;font-weight:600;">憑證 ${ticketId} 已取消並失效</span>`;
       }
 
+      saveAll();
       renderVenues();
       renderBookingTable();
-      setMsg(`已取消預約 ${ticketId}（${target.venue} ${target.slot}），時段與人數已釋出。`, "warn");
+      updateVenueHint();
+      setMsg(`已取消預約 ${ticketId}，時段與人數已釋出。`, "warn");
     };
 
     document.getElementById("releaseBtn").addEventListener("click", () => {
       const v = venues.find(item => item.id === venueSelect.value);
-      const target = bookings.find(b => b.venueId === v.id && b.slot === "18:00-19:00" && b.role === "校隊" && b.status !== "已取消");
+      const date = bookDateInput.value || todayStr;
+      const target = bookings.find(b => b.venueId === v.id && (b.date || todayStr) === date && b.slot === "18:00-19:00" && b.role === "校隊" && b.status !== "已取消");
       if (target) {
+        if (!confirm(`確定要提前釋出 ${v.name}（${date} 18:00-19:00）的校隊保留時段嗎？`)) return;
         target.status = "已取消";
+        saveAll();
         renderVenues();
         renderBookingTable();
         setMsg(`已提前釋出 ${v.name} 的 18:00-19:00 校隊保留時段，現可開放一般預約。`, "warn");
       } else {
-        setMsg(`${v.name} 目前沒有可釋出的 18:00-19:00 校隊保留時段。`, "warn");
+        setMsg(`${v.name} 在 ${date} 沒有可釋出的 18:00-19:00 校隊保留時段。`, "warn");
       }
     });
 
@@ -651,13 +883,24 @@
       const role = document.getElementById("role").value;
       const user = `${currentUser.name} (${currentUser.studentId})`;
       const venueId = venueSelect.value;
+      const date = bookDateInput.value || todayStr;
       const slot = slotSelect.value;
       const partySize = Math.max(1, Number.parseInt(partySizeInput.value, 10) || 1);
       const venue = venues.find(v => v.id === venueId);
 
-      const conflict = bookings.find(b => b.venueId === venueId && b.slot === slot && b.status !== "已取消");
+      if (partySize > venue.capacity) {
+        setMsg(`${venue.name} 上限為 ${venue.capacity} 人，預約人數不可超過上限。`, "err");
+        return;
+      }
+
+      const conflict = bookings.find(b =>
+        b.venueId === venueId &&
+        (b.date || todayStr) === date &&
+        b.slot === slot &&
+        b.status !== "已取消"
+      );
       if (conflict && role !== "管理員") {
-        setMsg(`衝突檢查失敗：${venue.name} 在 ${slot} 已有預約（${conflict.role}／${conflict.status}）。`, "err");
+        setMsg(`衝突檢查失敗：${venue.name} 在 ${date} ${slot} 已有預約（${conflict.role}／${conflict.status}）。`, "err");
         return;
       }
 
@@ -666,28 +909,32 @@
         ticketId: "SC-" + Date.now().toString().slice(-6),
         venue: venue.name,
         venueId,
+        date,
         slot,
         role,
         user,
+        studentId: currentUser.studentId,
         partySize,
         status: bookingStatus,
         checkedIn: false,
         issuedAt: new Date().toISOString()
       };
 
-      bookings.push(ticket);
+      bookings.unshift(ticket);
       latestTicket = ticket;
 
+      saveAll();
       renderQRCode(ticket);
       ticketJson.textContent = JSON.stringify(ticket, null, 2);
       renderVenues();
       renderBookingTable();
+      updateVenueHint();
       setMsg(`已建立預約（${bookingStatus}、${partySize} 人）並產生 QR Code：${ticket.ticketId}`, "ok");
     });
 
     document.getElementById("checkinBtn").addEventListener("click", () => {
       if (!latestTicket || latestTicket.status === "已取消") {
-        setMsg("請先建立一筆有效的預約。", "warn");
+        setMsg("請先建立或選擇一筆有效的預約。", "warn");
         return;
       }
       if (latestTicket.checkedIn) {
@@ -699,10 +946,12 @@
       latestTicket.checkedInAt = new Date().toISOString();
       venue.current = Math.min(venue.capacity, venue.current + (latestTicket.partySize || 1));
       syncLiveStatus(venue);
+      saveAll();
       ticketJson.textContent = JSON.stringify(latestTicket, null, 2);
       renderVenues();
       renderBookingTable();
-      setMsg(`QR 報到完成：${venue.name} 目前人數 ${venue.current}/${venue.capacity}（現場：${venue.live}）。`, "ok");
+      updateVenueHint();
+      setMsg(`QR 報到完成：${venue.name} 目前人數 ${venue.current}/${venue.capacity}（${venue.live}）。`, "ok");
     });
 
     document.getElementById("cancelCurrentBtn").addEventListener("click", () => {
@@ -714,7 +963,7 @@
     });
 
     updateAuthUI();
-    renderBookingTable();
+    updateVenueHint();
   </script>
 </body>
 </html>
