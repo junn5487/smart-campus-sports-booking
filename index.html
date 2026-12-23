@@ -59,6 +59,14 @@
     }
     button:hover { background: var(--primary-dark); }
     button.secondary { background: #334155; }
+    button.danger {
+      background: var(--danger);
+      padding: 6px 10px;
+      margin-top: 0;
+      width: auto;
+      font-size: 0.84rem;
+    }
+    button.danger:hover { background: #991b1b; }
     .venue-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .venue-item {
       border: 1px solid var(--border);
@@ -82,13 +90,25 @@
     .msg.warn { color: var(--warn); }
     #qrcode {
       display: flex;
+      flex-direction: column;
       justify-content: center;
       align-items: center;
-      min-height: 200px;
+      min-height: 220px;
       padding: 16px;
       border: 1px dashed var(--border);
       border-radius: 10px;
       background: #fff;
+      gap: 8px;
+    }
+    #qrcode img, #qrcode canvas {
+      max-width: 180px;
+      height: auto;
+    }
+    .qr-text {
+      font-size: 0.8rem;
+      color: var(--muted);
+      word-break: break-all;
+      text-align: center;
     }
     pre {
       background: #0f172a;
@@ -98,6 +118,18 @@
       font-size: 0.82rem;
       overflow-x: auto;
     }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 8px;
+      text-align: left;
+    }
+    th { background: #f8fafc; }
+    .status-cancelled { color: #64748b; text-decoration: line-through; }
   </style>
 </head>
 <body>
@@ -133,13 +165,8 @@
         <label for="venue">場館</label>
         <select id="venue"></select>
 
-        <label for="slot">時段</label>
-        <select id="slot">
-          <option value="09:00-10:00">09:00-10:00</option>
-          <option value="14:00-15:00">14:00-15:00</option>
-          <option value="15:00-16:00">15:00-16:00</option>
-          <option value="18:00-19:00">18:00-19:00</option>
-        </select>
+        <label for="slot">時段（07:00~22:00，每 1 小時一區間）</label>
+        <select id="slot"></select>
 
         <button id="submitBtn">送出預約並生成 QR Code</button>
         <button id="releaseBtn" class="secondary" type="button">模擬校隊提前釋出 18:00-19:00 保留時段</button>
@@ -150,31 +177,65 @@
         <h2>入場憑證 QR Code</h2>
         <div id="qrcode"><span style="color:#64748b;">尚未產生預約憑證</span></div>
         <button id="checkinBtn" class="secondary" type="button">模擬 QR 報到（更新現場為「使用中」）</button>
+        <button id="cancelCurrentBtn" class="danger" style="width:100%; margin-top:8px; padding:10px 12px;" type="button">取消目前這筆預約</button>
         <pre id="ticketJson">{}</pre>
       </section>
     </div>
+
+    <section class="card">
+      <h2>預約紀錄與取消管理</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>單號</th>
+              <th>場館</th>
+              <th>時段</th>
+              <th>預約人</th>
+              <th>角色</th>
+              <th>狀態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="bookingTableBody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <script>
     const venues = [
-      { id: "basketball", name: "籃球場", capacity: 40, current: 16, live: "使用中", reservedTeamSlot: "18:00-19:00" },
-      { id: "football", name: "足球場", capacity: 60, current: 0, live: "空閒", reservedTeamSlot: null },
-      { id: "badminton", name: "羽球場", capacity: 24, current: 8, live: "使用中", reservedTeamSlot: null },
-      { id: "tabletennis", name: "桌球室", capacity: 20, current: 6, live: "使用中", reservedTeamSlot: null },
-      { id: "pool", name: "游泳池", capacity: 50, current: 22, live: "使用中", reservedTeamSlot: null },
-      { id: "gym", name: "健身房", capacity: 35, current: 35, live: "已額滿", reservedTeamSlot: null }
+      { id: "basketball", name: "籃球場", capacity: 40, current: 16, live: "使用中" },
+      { id: "football", name: "足球場", capacity: 60, current: 0, live: "空閒" },
+      { id: "badminton", name: "羽球場", capacity: 24, current: 8, live: "使用中" },
+      { id: "tabletennis", name: "桌球室", capacity: 20, current: 6, live: "使用中" },
+      { id: "pool", name: "游泳池", capacity: 50, current: 22, live: "使用中" },
+      { id: "gym", name: "健身房", capacity: 35, current: 35, live: "已額滿" }
     ];
 
     const bookings = [
-      { venueId: "basketball", slot: "18:00-19:00", role: "校隊", user: "校隊保留時段", status: "已核准" }
+      {
+        ticketId: "SC-TEAM01",
+        venueId: "basketball",
+        venue: "籃球場",
+        slot: "18:00-19:00",
+        role: "校隊",
+        user: "校隊保留時段",
+        status: "已核准",
+        checkedIn: false
+      }
     ];
 
     let latestTicket = null;
     const venueSelect = document.getElementById("venue");
+    const slotSelect = document.getElementById("slot");
     const venueList = document.getElementById("venueList");
+    const bookingTableBody = document.getElementById("bookingTableBody");
     const statusMsg = document.getElementById("statusMsg");
     const ticketJson = document.getElementById("ticketJson");
+    const qrContainer = document.getElementById("qrcode");
 
+    // 產生場館選項
     venues.forEach(v => {
       const opt = document.createElement("option");
       opt.value = v.id;
@@ -182,11 +243,60 @@
       venueSelect.appendChild(opt);
     });
 
+    // 產生 07:00~22:00 每小時一區間
+    for (let h = 7; h < 22; h++) {
+      const start = String(h).padStart(2, "0") + ":00";
+      const end = String(h + 1).padStart(2, "0") + ":00";
+      const val = `${start}-${end}`;
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = val;
+      slotSelect.appendChild(opt);
+    }
+
+    function setMsg(text, type = "ok") {
+      statusMsg.textContent = text;
+      statusMsg.className = `msg ${type}`;
+    }
+
+    function renderQRCode(ticket) {
+      qrContainer.innerHTML = "";
+      // 使用純 ASCII 短字串，避免 qrcodejs 因中文編碼或長度過長而無法產生
+      const qrPayload = `${ticket.ticketId}|${ticket.venueId}|${ticket.slot}`;
+
+      let rendered = false;
+      if (typeof QRCode !== "undefined") {
+        try {
+          new QRCode(qrContainer, {
+            text: qrPayload,
+            width: 180,
+            height: 180,
+            correctLevel: QRCode.CorrectLevel.M
+          });
+          rendered = true;
+        } catch (err) {
+          console.warn("qrcodejs 產生失敗，切換備援 API：", err);
+        }
+      }
+
+      if (!rendered) {
+        const img = document.createElement("img");
+        img.alt = "QR Code 入場憑證";
+        img.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrPayload)}`;
+        qrContainer.appendChild(img);
+      }
+
+      const label = document.createElement("div");
+      label.className = "qr-text";
+      label.textContent = `憑證內容：${qrPayload}`;
+      qrContainer.appendChild(label);
+    }
+
     function renderVenues() {
       venueList.innerHTML = venues.map(v => {
-        const slotBookings = bookings.filter(b => b.venueId === v.id);
-        const bookingText = slotBookings.length
-          ? slotBookings.map(b => `${b.slot}（${b.status}）`).join("、")
+        const activeBookings = bookings.filter(b => b.venueId === v.id && b.status !== "已取消");
+        const bookingText = activeBookings.length
+          ? activeBookings.map(b => `${b.slot}（${b.status}）`).join("、")
           : "無已排程時段";
         return `
           <div class="venue-item">
@@ -198,17 +308,64 @@
       }).join("");
     }
 
-    function setMsg(text, type = "ok") {
-      statusMsg.textContent = text;
-      statusMsg.className = `msg ${type}`;
+    function renderBookingTable() {
+      if (!bookings.length) {
+        bookingTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#64748b;">尚無預約紀錄</td></tr>`;
+        return;
+      }
+      bookingTableBody.innerHTML = bookings.map(b => {
+        const isCancelled = b.status === "已取消";
+        return `
+          <tr class="${isCancelled ? "status-cancelled" : ""}">
+            <td>${b.ticketId}</td>
+            <td>${b.venue}</td>
+            <td>${b.slot}</td>
+            <td>${b.user}</td>
+            <td>${b.role}</td>
+            <td>${b.status}${b.checkedIn && !isCancelled ? "（已報到）" : ""}</td>
+            <td>
+              ${isCancelled
+                ? `<span style="color:#64748b;font-size:0.84rem;">已釋出</span>`
+                : `<button type="button" class="danger" onclick="cancelBooking('${b.ticketId}')">取消預約</button>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
+
+    window.cancelBooking = function(ticketId) {
+      const target = bookings.find(b => b.ticketId === ticketId);
+      if (!target || target.status === "已取消") return;
+
+      target.status = "已取消";
+      if (target.checkedIn) {
+        const venue = venues.find(v => v.id === target.venueId);
+        if (venue) {
+          venue.current = Math.max(0, venue.current - 1);
+          venue.live = venue.current === 0 ? "空閒" : (venue.current >= venue.capacity ? "已額滿" : "使用中");
+        }
+        target.checkedIn = false;
+      }
+
+      if (latestTicket && latestTicket.ticketId === ticketId) {
+        latestTicket.status = "已取消";
+        ticketJson.textContent = JSON.stringify(latestTicket, null, 2);
+        qrContainer.innerHTML = `<span style="color:#b91c1c;font-weight:600;">憑證 ${ticketId} 已取消並失效</span>`;
+      }
+
+      renderVenues();
+      renderBookingTable();
+      setMsg(`已取消預約 ${ticketId}（${target.venue} ${target.slot}），時段已釋出。`, "warn");
+    };
 
     document.getElementById("releaseBtn").addEventListener("click", () => {
       const v = venues.find(item => item.id === venueSelect.value);
-      const idx = bookings.findIndex(b => b.venueId === v.id && b.slot === "18:00-19:00" && b.role === "校隊");
-      if (idx >= 0) {
-        bookings.splice(idx, 1);
+      const target = bookings.find(b => b.venueId === v.id && b.slot === "18:00-19:00" && b.role === "校隊" && b.status !== "已取消");
+      if (target) {
+        target.status = "已取消";
         renderVenues();
+        renderBookingTable();
         setMsg(`已提前釋出 ${v.name} 的 18:00-19:00 校隊保留時段，現可開放一般預約。`, "warn");
       } else {
         setMsg(`${v.name} 目前沒有可釋出的 18:00-19:00 校隊保留時段。`, "warn");
@@ -219,7 +376,7 @@
       const role = document.getElementById("role").value;
       const user = document.getElementById("userName").value.trim() || "未命名使用者";
       const venueId = venueSelect.value;
-      const slot = document.getElementById("slot").value;
+      const slot = slotSelect.value;
       const venue = venues.find(v => v.id === venueId);
 
       const conflict = bookings.find(b => b.venueId === venueId && b.slot === slot && b.status !== "已取消");
@@ -236,30 +393,28 @@
         slot,
         role,
         user,
-        bookingStatus,
+        status: bookingStatus,
         checkedIn: false,
         issuedAt: new Date().toISOString()
       };
 
-      bookings.push({ venueId, slot, role, user, status: bookingStatus });
+      bookings.push(ticket);
       latestTicket = ticket;
 
-      const qrContainer = document.getElementById("qrcode");
-      qrContainer.innerHTML = "";
-      new QRCode(qrContainer, {
-        text: JSON.stringify(ticket),
-        width: 180,
-        height: 180
-      });
-
+      renderQRCode(ticket);
       ticketJson.textContent = JSON.stringify(ticket, null, 2);
       renderVenues();
+      renderBookingTable();
       setMsg(`已建立預約（${bookingStatus}）並產生 QR Code：${ticket.ticketId}`, "ok");
     });
 
     document.getElementById("checkinBtn").addEventListener("click", () => {
-      if (!latestTicket) {
-        setMsg("請先建立預約並生成 QR Code。", "warn");
+      if (!latestTicket || latestTicket.status === "已取消") {
+        setMsg("請先建立一筆有效的預約。", "warn");
+        return;
+      }
+      if (latestTicket.checkedIn) {
+        setMsg(`憑證 ${latestTicket.ticketId} 已經報到過了。`, "warn");
         return;
       }
       const venue = venues.find(v => v.id === latestTicket.venueId);
@@ -269,10 +424,20 @@
       venue.live = venue.current >= venue.capacity ? "已額滿" : "使用中";
       ticketJson.textContent = JSON.stringify(latestTicket, null, 2);
       renderVenues();
+      renderBookingTable();
       setMsg(`QR 報到完成：${venue.name} 目前人數 ${venue.current}/${venue.capacity}（現場：${venue.live}）。`, "ok");
     });
 
+    document.getElementById("cancelCurrentBtn").addEventListener("click", () => {
+      if (!latestTicket || latestTicket.status === "已取消") {
+        setMsg("目前沒有可取消的有效預約。", "warn");
+        return;
+      }
+      window.cancelBooking(latestTicket.ticketId);
+    });
+
     renderVenues();
+    renderBookingTable();
   </script>
 </body>
 </html>
